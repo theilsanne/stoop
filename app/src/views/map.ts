@@ -149,7 +149,9 @@ function rateFan(row: FeedRow) {
   // the other person's rating rides on the button as a small badge: its icon, in its colour
   const theirs = verdictOf(row.id, partnerId());
   const badge = theirs
-    ? `<span class="fan-them ${theirs}" title="${esc(partnerName())}: ${verdictText(theirs)}" aria-label="${esc(partnerName())}: ${verdictText(theirs)}">${icon(ICON[theirs], { fill: true, size: 12 })}</span>` : "";
+    // tapping it does what the button does; resting on it for 2s says whose rating it is
+    ? `<span class="fan-them ${theirs}" role="img" data-action="ratefan" data-id="${row.id}" data-tip="${esc(partnerName())}: ${verdictText(theirs)}"
+        aria-label="${esc(partnerName())}: ${verdictText(theirs)}">${icon(ICON[theirs], { fill: true, size: 12 })}</span>` : "";
   return `<div class="fan${open ? " open" : ""}">${badge}
     ${open ? `<div class="fan-opts">${verdictButtons(row.id)}</div>` : ""}
     <button class="fan-btn${mine ? ` set ${mine}` : ""}" data-action="ratefan" data-id="${row.id}" aria-expanded="${open}"

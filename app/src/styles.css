@@ -928,7 +928,10 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
 @keyframes fan-arc{from{opacity:0;transform:translate(0,0) scale(.6)}}
 @media (prefers-reduced-motion:reduce){.fan-opts .vbtn{animation:none}}
 /* The other person's rating on the fan button: a small badge with its icon, in its colour */
-.fan-them{position:absolute;left:-6px;top:-6px;z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;border:2px solid var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none}
+.fan-them{position:absolute;left:-6px;top:-6px;z-index:3;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;border:2px solid var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer}
+/* "Noah: Maybe", after resting on the badge for 2 seconds */
+.fan-them::after{content:attr(data-tip);position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--surface);font:600 12px/1.2 var(--body);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s 0s}
+.fan-them:hover::after{opacity:1;transition-delay:2s}
 .fan-them.yes{--c:var(--good)}
 .fan-them.maybe{--c:var(--warn)}
 .fan-them.no{--c:var(--bad)}
