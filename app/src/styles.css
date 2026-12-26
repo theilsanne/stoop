@@ -929,7 +929,9 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
 @keyframes fan-arc{from{opacity:0;transform:translate(0,0) scale(.6)}}
 @media (prefers-reduced-motion:reduce){.fan-opts .vbtn{animation:none}}
 /* The other person's rating on the fan button: a small badge of their face, ringed in their rating's colour */
-.fan-them{position:absolute;left:-6px;top:-6px;z-index:1;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--surface);box-shadow:0 0 0 2px var(--c),0 1px 4px rgba(0,0,0,.3);pointer-events:none}
+.fan-them{position:absolute;left:-8px;top:-8px;z-index:1;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--surface);box-shadow:0 0 0 3px var(--c),0 1px 4px rgba(0,0,0,.3);pointer-events:none}
+/* the rating's icon on the badge's corner, so it doesn't rest on colour alone */
+.fan-them-v{position:absolute;left:-7px;bottom:-7px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;border:1.5px solid var(--surface)}
 .fan-them .av{width:20px;height:20px;font-size:9px}
 .fan-them.yes{--c:var(--good)}
 .fan-them.maybe{--c:var(--warn)}

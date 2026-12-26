@@ -151,7 +151,7 @@ function rateFan(row: FeedRow) {
   const theirs = verdictOf(row.id, partnerId());
   const them = S.profiles.find((p) => p.id === partnerId());
   const badge = theirs && them
-    ? `<span class="fan-them ${theirs}" title="${esc(partnerName())}: ${verdictText(theirs)}">${avatar(them, 20)}</span>` : "";
+    ? `<span class="fan-them ${theirs}" title="${esc(partnerName())}: ${verdictText(theirs)}">${avatar(them, 20)}<span class="fan-them-v">${icon(ICON[theirs], { fill: true, size: 10 })}</span></span>` : "";
   return `<div class="fan${open ? " open" : ""}">${badge}
     ${open ? `<div class="fan-opts">${verdictButtons(row.id)}</div>` : ""}
     <button class="fan-btn${mine ? ` set ${mine}` : ""}" data-action="ratefan" data-id="${row.id}" aria-expanded="${open}"
