@@ -14,7 +14,6 @@ import { beds, esc, money, save, store, googleMapsUrl, LINE_COLORS } from "../ut
 import { commuteLine, groups, sortRows, verdictButtons, verdictText } from "./feed.ts";
 import { ratingRank } from "../stages.ts";
 import { cardPhotos, sized } from "./photos.ts";
-import { avatar } from "./avatar.ts";
 
 const SUBWAY_URL = "https://data.ny.gov/resource/s692-irgq.geojson?$limit=5000";
 const BROOKLYN: L.LatLngExpression = [40.68, -73.95];
@@ -147,11 +146,10 @@ function rateFan(row: FeedRow) {
   const mine = verdictOf(row.id, myId());
   const ICON = { yes: "thumbs-up", maybe: "question", no: "thumbs-down" } as const;
   const open = fanOpen === row.id;
-  // the other person's rating rides on the button as a small badge: their face, ringed in their rating's colour
+  // the other person's rating rides on the button as a small badge: its icon, in its colour
   const theirs = verdictOf(row.id, partnerId());
-  const them = S.profiles.find((p) => p.id === partnerId());
-  const badge = theirs && them
-    ? `<span class="fan-them ${theirs}" title="${esc(partnerName())}: ${verdictText(theirs)}">${avatar(them, 20)}<span class="fan-them-v">${icon(ICON[theirs], { fill: true, size: 10 })}</span></span>` : "";
+  const badge = theirs
+    ? `<span class="fan-them ${theirs}" title="${esc(partnerName())}: ${verdictText(theirs)}" aria-label="${esc(partnerName())}: ${verdictText(theirs)}">${icon(ICON[theirs], { fill: true, size: 12 })}</span>` : "";
   return `<div class="fan${open ? " open" : ""}">${badge}
     ${open ? `<div class="fan-opts">${verdictButtons(row.id)}</div>` : ""}
     <button class="fan-btn${mine ? ` set ${mine}` : ""}" data-action="ratefan" data-id="${row.id}" aria-expanded="${open}"
@@ -201,7 +199,6 @@ function popup(row: FeedRow, v: View, width: number) {
       <div class="hood">${esc(row.neighborhood)}</div>
       <div class="specs">${beds(row.beds)} · ${row.baths ?? "–"} ba${row.sqft ? ` · ${row.sqft} ft²` : ""}</div>
       ${commuteLine(row)}
-      <div class="small pop-them">${esc(partnerName())}: ${(() => { const t = verdictOf(row.id, partnerId()); return t ? `<b class="said ${t}">${verdictText(t)}</b>` : "not rated"; })()}</div>
       <div class="pop-actions">
         ${maps ? `<a class="btn" href="${maps}" target="_blank" rel="noopener">Google Maps ↗</a>` : ""}
         <button class="btn primary" data-open="${row.id}">See more</button>
