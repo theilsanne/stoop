@@ -11,7 +11,8 @@ import { icon } from "../icons.ts";
 import type { FeedRow } from "../types.ts";
 import { S, likedBy, myId, partnerId, partnerName, verdictOf, type Liked, type View } from "../state.ts";
 import { beds, esc, money, save, store, googleMapsUrl, LINE_COLORS } from "../util.ts";
-import { commuteLine, groups, sortRows } from "./feed.ts";
+import { commuteLine, groups, sortRows, verdictButtons, verdictText } from "./feed.ts";
+import { ratingRank } from "../stages.ts";
 import { cardPhotos, sized } from "./photos.ts";
 
 const SUBWAY_URL = "https://data.ny.gov/resource/s692-irgq.geojson?$limit=5000";
@@ -71,21 +72,29 @@ function initial(id: string) {
 }
 
 /**
- * The pin: a dot colored by score. A listing either of you thumbs-upped gets a bigger dot with a
- * thumbs-up in it, and a small initial for each person who did it.
+ * The pin: a dot colored by score, marked with how the two of you rated it (stages.ts ratingRank).
+ * A Yes from either of you: a bigger dot with a thumbs-up, and a small initial for each person who
+ * said it. A Maybe: a "?" in the dot. One No (the other hasn't rated): faded a little. Both No:
+ * faded right back. Not rated yet: the plain dot.
  */
-function pin(row: FeedRow, v: View, at: L.LatLngTuple) {
+function pinIcon(row: FeedRow, v: View) {
   const mine = verdictOf(row.id, myId()) === "yes", theirs = verdictOf(row.id, partnerId()) === "yes";
-  const liked = mine || theirs;
-  const size = liked ? 28 : v.score >= 70 ? 18 : 14;
-  const html = `<span class="pin-dot" style="--c:${tierColor(v.score)}">${liked ? icon("thumbs-up", { fill: true, size: 15 }) : ""}</span>`
+  const rank = ratingRank(verdictOf(row.id, myId()), verdictOf(row.id, partnerId()));
+  const liked = mine || theirs, maybe = rank === 2;
+  const size = liked ? 28 : maybe ? 20 : v.score >= 70 ? 18 : 14;
+  const mark = liked ? icon("thumbs-up", { fill: true, size: 15 }) : maybe ? icon("question", { fill: true, size: 13 }) : "";
+  const html = `<span class="pin-dot" style="--c:${tierColor(v.score)}">${mark}</span>`
     + (mine ? `<span class="pin-by me" title="You">${initial(myId())}</span>` : "")
     + (theirs ? `<span class="pin-by them" title="${esc(partnerName())}">${initial(partnerId())}</span>` : "");
-  return L.marker(at, {
-    icon: L.divIcon({ className: `pin${liked ? " liked" : ""}`, html, iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2] }),
-    zIndexOffset: (liked ? 1000 : 0) + v.score, // best and thumbs-upped on top
-    title: `${row.address ?? ""}${row.unit ? " " + row.unit : ""}`,
-  });
+  const tone = liked ? " liked" : maybe ? " maybe" : rank === 5 ? " nos" : rank === 4 ? " no" : "";
+  return L.divIcon({ className: `pin${tone}`, html, iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2] });
+}
+const pinZ = (row: FeedRow, v: View) => {
+  const rank = ratingRank(verdictOf(row.id, myId()), verdictOf(row.id, partnerId()));
+  return (rank <= 1 ? 1000 : rank === 2 ? 500 : rank >= 4 ? -500 : 0) + v.score; // Yes on top, No underneath
+};
+function pin(row: FeedRow, v: View, at: L.LatLngTuple) {
+  return L.marker(at, { icon: pinIcon(row, v), zIndexOffset: pinZ(row, v), title: `${row.address ?? ""}${row.unit ? " " + row.unit : ""}` });
 }
 
 function listItem({ row, v }: ReturnType<typeof located>[number]) {
@@ -120,12 +129,60 @@ export function renderMapShell() {
       </div>
       <div class="maplegend">
         <span><i style="background:var(--accent)"></i>70+</span><span><i style="background:var(--warn)"></i>50–69</span><span><i style="background:var(--ink-2)"></i>under 50</span>
-        <span class="lg-like">${icon("thumbs-up", { fill: true, size: 13 })}thumbs-up, with who</span>
+        <span class="lg-like">${icon("thumbs-up", { fill: true, size: 13 })}Yes, with who</span>
+        <span class="lg-like">${icon("question", { fill: true, size: 13 })}Maybe</span>
+        <span class="lg-no"><i></i>faded: No</span>
         <label class="switch"><input type="checkbox" role="switch" id="subway-toggle" data-change="subway" ${showSubway.on ? "checked" : ""}> Subway lines</label>
       </div>
     </div>
     <p class="summary"><b>${shown.length}</b> on the map${filtered ? ` · ${here.length - shown.length} hidden by the thumbs-up filter` : ""}${missing ? ` · ${missing} without a location` : ""}</p>`;
 }
+
+// TEMPORARY, to compare two designs on the preview: ?rate=fan shows the one-button version.
+// The one you don't pick gets deleted.
+const FAN = new URLSearchParams(location.search).get("rate") === "fan";
+/** The listing whose rating button is opened out (fan version). */
+let fanOpen: string | null = null;
+
+/** Rating from the card, version 1: the same three buttons as a feed card, with the other person's word. */
+function rateRow(row: FeedRow) {
+  return `<div class="pop-rate">${verdictButtons(row.id)}<span class="other">${esc(partnerName())}: ${verdictText(verdictOf(row.id, partnerId()))}</span></div>`;
+}
+/** Version 2: one round button on the photo showing your rating; tap it and three fan out above it. */
+function rateFan(row: FeedRow) {
+  const mine = verdictOf(row.id, myId());
+  const ICON = { yes: "thumbs-up", maybe: "question", no: "thumbs-down" } as const;
+  const open = fanOpen === row.id;
+  return `<div class="fan${open ? " open" : ""}">
+    ${open ? `<div class="fan-opts">${verdictButtons(row.id)}</div>` : ""}
+    <button class="fan-btn${mine ? " set" : ""}" data-action="ratefan" data-id="${row.id}" aria-expanded="${open}"
+      aria-label="${mine ? `Your rating: ${verdictText(mine)}. Change it` : "Rate this listing"}">${mine ? icon(ICON[mine], { fill: true, size: 20 }) : icon("thumbs-up", { size: 20 })}</button>
+  </div>`;
+}
+/** Open or close the fan on a listing's card. */
+export function toggleFan(id: string) { fanOpen = fanOpen === id ? null : id; refreshPin(id); }
+
+/**
+ * After a rating: redraw that one pin and its open card in place, instead of rebuilding the map
+ * (which would flash, and lose the card's photo position). False if the map isn't showing it.
+ */
+export function refreshPin(id: string) {
+  const m = markers.get(id);
+  const item = located().find((x) => x.row.id === id);
+  if (!map || !m || !item) return false;
+  m.setIcon(pinIcon(item.row, item.v));
+  m.setZIndexOffset(pinZ(item.row, item.v));
+  const pop = m.getPopup();
+  if (pop) {
+    pop.setContent(popup(item.row, item.v, Math.min(264, innerWidth - 90)));
+    if (m.isPopupOpen()) pop.update();
+  }
+  const li = document.querySelector(`.maplist .mi[data-id="${CSS.escape(id)}"]`)?.parentElement;
+  if (li) li.outerHTML = listItem(item);
+  return true;
+}
+/** Close the fan (a rating was picked from it). */
+export function closeFan() { fanOpen = null; }
 
 /** The pin's popup: a photo you can swipe, the price over it, the facts, and the way into the full listing. */
 function popup(row: FeedRow, v: View, width: number) {
@@ -139,12 +196,13 @@ function popup(row: FeedRow, v: View, width: number) {
       ${photos ? `<div class="pop-rent"><b>${rent}</b>${asking ? `<span>${asking}</span>` : ""}</div>` : ""}
     </div>
     <div class="cb">
+      ${FAN ? rateFan(row) : ""}
       ${photos ? "" : `<div class="rent"><b>${rent}</b>${asking ? `<span>${asking}</span>` : ""}</div>`}
       <div class="addr">${esc(row.address)}${row.unit ? ` <span class="unit">${esc(row.unit)}</span>` : ""}</div>
       <div class="hood">${esc(row.neighborhood)}</div>
       <div class="specs">${beds(row.beds)} · ${row.baths ?? "–"} ba${row.sqft ? ` · ${row.sqft} ft²` : ""}</div>
       ${commuteLine(row)}
-      ${likes(row.id)}
+      ${FAN ? `<div class="small pop-them">${esc(partnerName())}: ${verdictText(verdictOf(row.id, partnerId()))}</div>` : rateRow(row)}
       <div class="pop-actions">
         ${maps ? `<a class="btn" href="${maps}" target="_blank" rel="noopener">Google Maps ↗</a>` : ""}
         <button class="btn primary" data-open="${row.id}">See more</button>

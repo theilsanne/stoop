@@ -23,7 +23,7 @@ import { parseSort, renderFeed } from "./views/feed.ts";
 import { initDrag } from "./drag.ts";
 import { inkDefs, inkOf, myFace, seal, waitingDot } from "./views/stamps.ts";
 import { mountStamp } from "./stamp3d.ts";
-import { focusOnMap, mountMap, showList, showSubway } from "./views/map.ts";
+import { closeFan, focusOnMap, mountMap, refreshPin, showList, showSubway, toggleFan } from "./views/map.ts";
 import { renderSettings, renderSignIn } from "./views/other.ts";
 import { renderPipeline } from "./views/pipeline.ts";
 import { shouldShortlist } from "./stages.ts";
@@ -640,7 +640,9 @@ async function rate(id: string, v: Verdict) {
   const note = ratingOf(id, myId())?.note ?? null;
   putRating(id, { verdict: next });
   remember(() => putRating(id, { verdict: next }));
-  render();
+  // on the map, just that pin and its card change, so the map doesn't redraw under you
+  closeFan();
+  if (!(S.tab === "feed" && S.feedView === "map" && !S.openId && refreshPin(id))) render();
   if (next) pop([...document.querySelectorAll(`.vbtn[data-id="${CSS.escape(id)}"][data-v="${next}"]`)]);
   try { await api.setRating(id, next, note); } catch (e) { showError(e, () => api.setRating(id, next, note).catch((e2) => showError(e2))); }
 }
@@ -947,6 +949,7 @@ document.addEventListener("click", (e) => {
       case "removeavatar": changeAvatar(() => api.removeAvatar(), "Photo removed"); return;
       case "add": openAdd(); return;
       case "search": openSearch(); return;
+      case "ratefan": toggleFan(id); return;
       case "searchopen": void openSheet(id); return;
       case "searchadd": {
         // not in Stoop: start adding it, with the link (if it was one) already filled in

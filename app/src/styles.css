@@ -893,3 +893,26 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
 .hit-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .search-sheet .none{margin:16px 2px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .search-sheet .none p{margin:0}
+
+/* Ratings on the map (views/map.ts). Pins: Maybe gets a "?", a No fades a little, both No fades right back. */
+.pin.no{opacity:.55}
+.pin.nos{opacity:.28}
+.pin.maybe .pin-dot{color:#fff}
+.lg-no{display:inline-flex;align-items:center;gap:5px}
+.lg-no i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ink-2);opacity:.35}
+/* The card, version 1: a row of the three rating buttons, and the other person's word */
+.pop-rate{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pop-rate .vbtn{height:34px;min-width:40px}
+.pop-rate .other{font-size:13px;color:var(--ink-2);margin-left:2px}
+/* Version 2: one round button straddling the photo's bottom edge; the three fan out above it */
+.pop .cb{position:relative}
+.fan{position:absolute;right:14px;top:-22px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px}
+.fan-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 3px 12px rgba(0,0,0,.25);cursor:pointer;transition:transform .12s var(--ease)}
+.fan-btn.set{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.fan-btn:active{transform:scale(.92)}
+.fan-opts{position:absolute;right:52px;top:0;display:flex;flex-direction:row-reverse;gap:8px;animation:fan-out .18s var(--ease)}
+.fan-opts .vbtn{width:44px;height:44px;min-width:0;padding:0;border-radius:50%;box-shadow:0 3px 12px rgba(0,0,0,.25)}
+@keyframes fan-out{from{opacity:0;transform:translateX(14px) scale(.9)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fan-opts{animation:none}}
+.pop-them{margin-top:4px;color:var(--ink-2)}
+.pop:has(.fan) .ph-count{right:auto;left:auto;right:72px}
