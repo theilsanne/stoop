@@ -153,8 +153,8 @@ export function renderFeed() {
   const lastPull = S.feed.reduce((m, r) => (r.source !== "manual" && r.last_seen_at > m ? r.last_seen_at : m), "");
   // one dropdown for order and whose scores: "score:me" = sorted by score, scored for you only
   const sortOptions: [string, string][] = [
-    ["score:both", "Best for both of us"], ["score:me", "Best for you"], ["score:partner", `Best for ${partnerName()}`],
-    ["newest:both", "Newest"], ["rent:both", "Lowest rent"], ["rated:both", "By rating: Yes first"],
+    ["score:both", "Best for both of us"], ["rated:both", "By rating: Yes first"], ["score:me", "Best for you"],
+    ["score:partner", `Best for ${partnerName()}`], ["newest:both", "Newest"], ["rent:both", "Lowest rent"],
   ];
   const current = `${S.sort}:${S.lens}`;
   const empties: Record<Filter, string> = {
