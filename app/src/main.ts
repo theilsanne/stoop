@@ -375,9 +375,51 @@ function showError(e: unknown, retry?: () => void) {
 }
 
 // ---------- data ----------
+// ---------- edits that a refresh mustn't undo ----------
+// Loading fetches everything at once, and on a slow connection or a big feed that takes a while.
+// Anything you change meanwhile (a rating, a note, a stamp, a stage, a tick) is saved straight away,
+// but the data the load brings back was read before your change and would put the old value back on
+// screen. So each change is also kept here as a small "make it so" step, and replayed onto whatever
+// a load (or any other whole refresh) returns. Steps are idempotent: replaying one twice is harmless.
+let editSeq = 0;
+const edits: { seq: number; apply: () => void }[] = [];
+/** Note a change you just made, with the step that re-applies it. Returns a "forget it" for when the save fails and the change is undone. */
+function remember(apply: () => void) {
+  saveSnapshotSoon();
+  const e = { seq: ++editSeq, apply };
+  edits.push(e);
+  if (edits.length > 300) edits.splice(0, edits.length - 300);
+  return () => { const i = edits.indexOf(e); if (i >= 0) edits.splice(i, 1); };
+}
+/** Put back every change made since `since` (an editSeq taken when the refresh began). */
+function replayEdits(since: number) {
+  for (const e of edits) if (e.seq > since) e.apply();
+}
+/** Keep the copy on this phone up to date with your changes, so the next open starts from them. */
+let snapTimer: number | undefined;
+function saveSnapshotSoon() {
+  if (wantDemo || !S.me) return;
+  clearTimeout(snapTimer);
+  snapTimer = window.setTimeout(() => {
+    const { profiles, feed, gone, ratings, stamps, criteria, places } = S;
+    void writeSnapshot(S.me!.id, { at: Date.now(), profiles, feed, gone, ratings, stamps, criteria, places });
+  }, 1500);
+}
+
+/** Set my rating on a listing (verdict and/or note), creating it if need be. */
+function putRating(id: string, patch: { verdict?: Verdict | null; note?: string | null }) {
+  const mine = ratingOf(id, myId());
+  if (mine) Object.assign(mine, patch);
+  else S.ratings.push({ listing_id: id, user_id: myId(), verdict: patch.verdict ?? null, note: patch.note ?? null });
+}
+
 async function load() {
-  // the listings from last time, on screen at once; the fresh ones replace them when they arrive
-  const me = S.me!.id, cached = wantDemo ? null : await readSnapshot(me);
+  const since = editSeq;
+  // the listings from last time, on screen at once; the fresh ones replace them when they arrive.
+  // The saved copy is only for an empty screen: coming back to the app after a while, what's on screen
+  // is newer than the copy (it has this visit's changes), so keep it and refresh underneath it.
+  const me = S.me!.id, cached = wantDemo || S.feed.length ? null : await readSnapshot(me);
+  const refreshing = !!cached || S.feed.length > 0;
   if (cached) {
     const { at: _at, ...data } = cached;
     Object.assign(S, data);
@@ -385,7 +427,7 @@ async function load() {
     afterData();
     render();
     openFromLink();
-  } else {
+  } else if (!refreshing) {
     S.loading = true;
     S.progress = ["signin"];
     render();
@@ -405,9 +447,10 @@ async function load() {
       Promise.all([api.ratings(), api.stamps()]).then(arrived<[Rating[], Stamp[]]>("ratings")),
       Promise.all([api.profiles(), api.criteria(), api.places().catch(() => [])]).then(arrived<[Profile[], Criterion[], Place[]]>("criteria")),
     ]);
-    if (!cached) {
+    if (!refreshing) {
       // enough to use the app: show it now, and the rest of the listings join when they arrive
       Object.assign(S, { profiles, feed: first, ratings, stamps, criteria, places });
+      replayEdits(since);
       S.loading = false;
       S.error = null;
       afterData();
@@ -421,10 +464,11 @@ async function load() {
     const seen = new Set(first.map((r) => r.id));
     const feed = [...first, ...rest.filter((r) => !seen.has(r.id))];
     Object.assign(S, { profiles, feed, ratings, stamps, criteria, places, gone });
+    replayEdits(since);
     if (!wantDemo) void writeSnapshot(me, { at: Date.now(), profiles, feed, gone, ratings, stamps, criteria, places });
     S.error = null;
     // criteria may have changed elsewhere; take the fresh ones unless you're mid-edit
-    if (cached && !draftChanges()) resetDraft(false);
+    if (refreshing && !draftChanges()) resetDraft(false);
   } catch (e) {
     // with the listings from last time on screen, a failed refresh is only worth a quiet note
     if (!S.loading) showError(e); else S.error = e instanceof Error ? e.message : String(e);
@@ -543,9 +587,8 @@ async function rate(id: string, v: Verdict) {
   const current = verdictOf(id, myId());
   const next = current === v ? null : v;
   const note = ratingOf(id, myId())?.note ?? null;
-  const existing = ratingOf(id, myId());
-  if (existing) existing.verdict = next;
-  else S.ratings.push({ listing_id: id, user_id: myId(), verdict: next, note });
+  putRating(id, { verdict: next });
+  remember(() => putRating(id, { verdict: next }));
   render();
   if (next) pop([...document.querySelectorAll(`.vbtn[data-id="${CSS.escape(id)}"][data-v="${next}"]`)]);
   try { await api.setRating(id, next, note); } catch (e) { showError(e, () => api.setRating(id, next, note).catch((e2) => showError(e2))); }
@@ -561,18 +604,22 @@ function dropStamp(id: string, x: number, y: number) {
 /** Print your seal on a listing. It shows at once, stays, and is undone only if the save fails. */
 async function placeStamp(id: string) {
   const before = S.stamps;
-  S.stamps = [...S.stamps, { listing_id: id, user_id: myId(), stamped_at: new Date().toISOString() }];
+  const mine = { listing_id: id, user_id: myId(), stamped_at: new Date().toISOString() };
+  S.stamps = [...S.stamps, mine];
+  const forget = remember(() => { if (!stampedBy(id, myId())) S.stamps = [...S.stamps, mine]; });
   render();
   // the card has been redrawn with the seal on it: the ink settles in, and the card gives under the press
   const card = document.querySelector(`.card[data-stamp-id="${CSS.escape(id)}"]`);
   inkSettle(card?.querySelector(".seal.mine") ?? null);
   thunk(card);
-  try { await api.setStamp(id, true); } catch (e) { S.stamps = before; showError(e); return; }
+  try { await api.setStamp(id, true); } catch (e) { forget(); S.stamps = before; showError(e); return; }
   // your partner may have stamped it since this phone last loaded: look again before deciding
   try {
+    const since = editSeq;
     const fresh = await api.stamps();
     const changed = fresh.length !== S.stamps.length;
     S.stamps = fresh;
+    replayEdits(since);
     if (changed) render();
   } catch { /* keep what we have: the shortlist can still be made by hand */ }
   await shortlistMutual(true);
@@ -587,20 +634,22 @@ async function shortlistMutual(say = false) {
   const rows = S.feed.filter((r) => { const s = stampsOf(r.id); return shouldShortlist(r.stage, s.mine, s.theirs); });
   if (!rows.length) return;
   for (const r of rows) r.stage = "shortlisted";
+  const forgets = rows.map((r) => { const id = r.id; return remember(() => { const x = findRow(id); if (x && x.stage === "new") x.stage = "shortlisted"; }); });
   render();
   for (const r of rows) land(document.querySelector(`.mini[data-drag-id="${CSS.escape(r.id)}"]`));
   if (say) toast(rows.length === 1 ? "You both stamped it, so it's shortlisted" : `${rows.length} listings you both stamped are shortlisted`);
   try { await Promise.all(rows.map((r) => api.setStage(r.id, "shortlisted"))); }
-  catch (e) { for (const r of rows) r.stage = "new"; showError(e); }
+  catch (e) { forgets.forEach((f) => f()); for (const r of rows) r.stage = "new"; showError(e); }
 }
 
 /** Take your seal back off a listing. Undo puts it back, and a failed save puts it back too. */
 async function takeBack(id: string) {
   const before = S.stamps;
   S.stamps = S.stamps.filter((s) => !(s.listing_id === id && s.user_id === myId()));
+  const forget = remember(() => { S.stamps = S.stamps.filter((s) => !(s.listing_id === id && s.user_id === myId())); });
   render();
   toast("Stamp taken back", { action: { label: "Undo", run: () => void placeStamp(id) } });
-  try { await api.setStamp(id, false); } catch (e) { S.stamps = before; showError(e); }
+  try { await api.setStamp(id, false); } catch (e) { forget(); S.stamps = before; showError(e); }
 }
 
 async function changeAvatar(run: () => Promise<void>, done: string) {
@@ -617,8 +666,8 @@ async function changeAvatar(run: () => Promise<void>, done: string) {
 
 let noteTimer: number | undefined;
 function noteChanged(id: string, text: string) {
-  const r = ratingOf(id, myId());
-  if (r) r.note = text; else S.ratings.push({ listing_id: id, user_id: myId(), verdict: null, note: text });
+  putRating(id, { note: text });
+  remember(() => putRating(id, { note: text }));
   clearTimeout(noteTimer);
   noteTimer = window.setTimeout(() => {
     api.setRating(id, verdictOf(id, myId()), text || null).then(() => toast("Note saved"), showError);
@@ -629,6 +678,7 @@ async function setStage(id: string, stage: Stage) {
   const row = findRow(id);
   const before = row?.stage;
   if (row) row.stage = stage;
+  remember(() => { const r = findRow(id); if (r) r.stage = stage; });
   render();
   land(document.querySelector(`.mini[data-drag-id="${CSS.escape(id)}"]`));
   // back into Stamped sets the stage to "new". A listing nobody stamped isn't on the board then, so say so
@@ -703,12 +753,21 @@ function markWriteIn(criterionId: string, met: boolean | null) {
   const marks = { ...(row.marks ?? {}) };
   if (met == null) delete marks[criterionId]; else marks[criterionId] = met;
   row.marks = marks;
+  const rowId = row.id;
+  remember(() => {
+    const x = findRow(rowId);
+    if (!x) return;
+    const m = { ...(x.marks ?? {}) };
+    if (met == null) delete m[criterionId]; else m[criterionId] = met;
+    x.marks = m;
+  });
   render();
   api.setMark(criterionId, row.id, met).then(() => {
     // scores are stored on the server; refresh them once the ticking stops
     clearTimeout(markTimer);
     markTimer = window.setTimeout(async () => {
-      try { await api.rescore(); S.feed = await api.feed(); render(); } catch (e) { showError(e); }
+      const since = editSeq;
+      try { await api.rescore(); S.feed = await api.feed(); replayEdits(since); render(); } catch (e) { showError(e); }
     }, 800);
   }, showError);
 }
