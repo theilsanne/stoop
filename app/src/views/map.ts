@@ -72,22 +72,20 @@ function initial(id: string) {
 }
 
 /**
- * The pin: a dot colored by score. In the middle, how the two of you rated it together (stages.ts
- * ratingRank): a Yes from either of you makes a bigger dot with a thumbs-up, a Maybe puts a "?" in it,
- * one No fades it a little and both No fade it right back. Beside it, each person who has rated it
- * gets their initial, colored by what they said (green Yes, amber Maybe, red No), so a split like
- * your No and their Maybe shows as both.
+ * The pin: a dot colored by score, marked with how the two of you rated it together (stages.ts
+ * ratingRank). A Yes from either of you: a bigger dot with a thumbs-up, and a small initial for each
+ * person who said it. A Maybe: a "?" in the dot. One No (the other hasn't rated): faded a little.
+ * Both No: faded right back. Not rated yet: the plain dot.
  */
 function pinIcon(row: FeedRow, v: View) {
-  const mineV = verdictOf(row.id, myId()), theirsV = verdictOf(row.id, partnerId());
-  const rank = ratingRank(mineV, theirsV);
-  const liked = rank <= 1, maybe = rank === 2;
+  const mine = verdictOf(row.id, myId()) === "yes", theirs = verdictOf(row.id, partnerId()) === "yes";
+  const rank = ratingRank(verdictOf(row.id, myId()), verdictOf(row.id, partnerId()));
+  const liked = mine || theirs, maybe = rank === 2;
   const size = liked ? 28 : maybe ? 20 : v.score >= 70 ? 18 : 14;
   const mark = liked ? icon("thumbs-up", { fill: true, size: 15 }) : maybe ? icon("question", { fill: true, size: 13 }) : "";
-  const said = (verdict: string | null, who: string, side: string, id: string) =>
-    verdict ? `<span class="pin-by ${side} v-${verdict}" title="${esc(who)}: ${verdictText(verdict as never)}">${initial(id)}</span>` : "";
   const html = `<span class="pin-dot" style="--c:${tierColor(v.score)}">${mark}</span>`
-    + said(mineV, "You", "me", myId()) + said(theirsV, partnerName(), "them", partnerId());
+    + (mine ? `<span class="pin-by me" title="You">${initial(myId())}</span>` : "")
+    + (theirs ? `<span class="pin-by them" title="${esc(partnerName())}">${initial(partnerId())}</span>` : "");
   const tone = liked ? " liked" : maybe ? " maybe" : rank === 5 ? " nos" : rank === 4 ? " no" : "";
   return L.divIcon({ className: `pin${tone}`, html, iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2] });
 }
@@ -131,10 +129,9 @@ export function renderMapShell() {
       </div>
       <div class="maplegend">
         <span><i style="background:var(--accent)"></i>70+</span><span><i style="background:var(--warn)"></i>50–69</span><span><i style="background:var(--ink-2)"></i>under 50</span>
-        <span class="lg-like">${icon("thumbs-up", { fill: true, size: 13 })}Yes</span>
+        <span class="lg-like">${icon("thumbs-up", { fill: true, size: 13 })}Yes, with who</span>
         <span class="lg-like">${icon("question", { fill: true, size: 13 })}Maybe</span>
         <span class="lg-no"><i></i>faded: No</span>
-        <span class="lg-who"><b>${initial(myId())}</b> who said what</span>
         <label class="switch"><input type="checkbox" role="switch" id="subway-toggle" data-change="subway" ${showSubway.on ? "checked" : ""}> Subway lines</label>
       </div>
     </div>
@@ -151,7 +148,7 @@ function rateFan(row: FeedRow) {
   const open = fanOpen === row.id;
   return `<div class="fan${open ? " open" : ""}">
     ${open ? `<div class="fan-opts">${verdictButtons(row.id)}</div>` : ""}
-    <button class="fan-btn${mine ? " set" : ""}" data-action="ratefan" data-id="${row.id}" aria-expanded="${open}"
+    <button class="fan-btn${mine ? ` set ${mine}` : ""}" data-action="ratefan" data-id="${row.id}" aria-expanded="${open}"
       aria-label="${mine ? `Your rating: ${verdictText(mine)}. Change it` : "Rate this listing"}">${mine ? icon(ICON[mine], { fill: true, size: 20 }) : icon("thumbs-up", { size: 20 })}</button>
   </div>`;
 }
@@ -275,7 +272,11 @@ export async function mountMap() {
       autoPanPaddingTopLeft: [listW + 20, 20], autoPanPaddingBottomRight: [touch ? 20 : 56, 20], // the zoom buttons sit top right, except on phones
     }).addTo(map);
     marker.on("popupopen", () => select(row.id, !restoring));
-    marker.on("popupclose", () => { if (live) select(null); });
+    marker.on("popupclose", () => {
+      if (live) select(null);
+      // the fan doesn't stay open behind a closed card: next time it opens, it's shut
+      if (fanOpen === row.id) { fanOpen = null; marker.getPopup()?.setContent(popup(row, v, popWidth)); }
+    });
     markers.set(row.id, marker);
   }
   live = true;
