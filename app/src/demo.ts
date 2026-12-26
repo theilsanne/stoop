@@ -2,6 +2,7 @@
 // Turned on with VITE_DEMO=1 (local testing) or ?demo in the URL.
 // Scores are computed with the same scoring.ts the server uses.
 
+import { matches, searchable, type SearchKey } from "./search.ts";
 import { groupByOwner, scoreListing } from "../../supabase/functions/_shared/scoring.ts";
 import type { Api } from "./api.ts";
 import { isNewId } from "./api.ts";
@@ -173,6 +174,9 @@ export class DemoApi implements Api {
     // a moment's wait, so the loader is seen doing its job in ?demo
     await new Promise((ok) => setTimeout(ok, part === "first" ? 600 : part === "rest" ? 1600 : 0));
     return (await this.everything()).filter((r) => r.status === "active" && (!part || (part === "first") === first(r)));
+  }
+  async findListings(k: SearchKey) {
+    return searchable(k) ? (await this.everything()).filter((r) => r.status === "off_market" && matches(r, k)) : [];
   }
   async offMarket(ids: string[]) { return (await this.everything()).filter((r) => r.status === "off_market" && ids.includes(r.id)); }
 

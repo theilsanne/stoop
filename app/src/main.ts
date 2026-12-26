@@ -29,6 +29,8 @@ import { renderPipeline } from "./views/pipeline.ts";
 import { shouldShortlist } from "./stages.ts";
 import { clearSnapshots, readSnapshot, writeSnapshot } from "./snapshot.ts";
 import { renderLoader } from "./views/loader.ts";
+import { renderSearch, searchResults } from "./views/search.ts";
+import { searchKey, searchable } from "./search.ts";
 
 // ---------- theme ----------
 // Light or dark. Until you pick one, it follows the phone's setting; picking the phone's own theme
@@ -112,9 +114,9 @@ function drawSheet() {
   const inside = active && root.contains(active) ? active : null;
   const focusKey = inside?.id ? `#${CSS.escape(inside.id)}`
     : inside?.dataset.action ? `[data-action="${inside.dataset.action}"][data-v="${inside.dataset.v ?? ""}"]` : null;
-  const sel = inside instanceof HTMLTextAreaElement || (inside instanceof HTMLInputElement && inside.type === "text") ? [inside.selectionStart, inside.selectionEnd] as const : null;
+  const sel = inside instanceof HTMLTextAreaElement || (inside instanceof HTMLInputElement && (inside.type === "text" || inside.type === "search")) ? [inside.selectionStart, inside.selectionEnd] as const : null;
   const inds = noteIndicators(root);
-  root.innerHTML = S.addOpen && S.add ? renderAdd(S.add) : renderSheet();
+  root.innerHTML = S.addOpen && S.add ? renderAdd(S.add) : S.searchOpen ? renderSearch() : renderSheet();
   placeIndicators(root, inds);
   const sheet = root.querySelector<HTMLElement>(".sheet");
   if (sheet) sheet.scrollTop = top;
@@ -155,6 +157,7 @@ export function render() {
       <div class="brand"><h1>${icon("stairs", { size: 26, cls: "logo" })}Stoop</h1>${api.demo ? '<span class="tag">Demo · sample listings</span>' : ""}</div>
       <div class="top-actions">
         <button class="btn" data-action="add" aria-label="Add a listing" ${S.loading ? "disabled" : ""}>Add</button>
+        <button class="who" data-action="search" aria-label="Search listings" title="Is it in Stoop?" ${S.loading ? "disabled" : ""}>${icon("magnifying-glass", { size: 20 })}</button>
         <button class="who" data-action="theme" aria-label="${themeNow() === "dark" ? "Switch to light theme" : "Switch to dark theme"}" title="${themeNow() === "dark" ? "Light theme" : "Dark theme"}">${icon(themeNow() === "dark" ? "sun" : "moon", { size: 20 })}</button>
         <button class="who" data-action="tab" data-v="settings" aria-label="Settings" title="Settings" aria-pressed="${S.tab === "settings"}">${icon("gear", { size: 20 })}</button>
       </div>
@@ -170,7 +173,7 @@ export function render() {
   placeIndicators(root, inds);
   // the stamp is at hand on the list, and while a listing's sheet is open, where you can stamp it
   stamp.setShown((S.tab === "feed" && S.feedView === "list" && !S.loading && S.feed.length > 0) || !!S.openId);
-  if (S.addOpen) stamp.setShown(false);
+  if (S.addOpen || S.searchOpen) stamp.setShown(false);
   stamp.setFace(myFace(), inkOf(myId()), seal(myFace(), { size: 72, tilt: -8 }));
   syncTabsHeight();
   window.scrollTo(0, y);
@@ -207,7 +210,7 @@ export function render() {
 // The open sheet gets a browser history entry, so the phone's back gesture closes it
 // instead of leaving the app. Closing it any other way steps that entry back off.
 let dragDy = 0;
-const sheetOpen = () => !!S.openId || S.addOpen;
+const sheetOpen = () => !!S.openId || S.addOpen || S.searchOpen;
 function closeSheet(fromDy = 0) {
   if (!sheetOpen()) return;
   if (window.history.state?.sheet) { dragDy = fromDy; window.history.back(); return; } // popstate does the closing
@@ -216,7 +219,7 @@ function closeSheet(fromDy = 0) {
 function shutSheet(fromDy = 0) {
   if (!sheetOpen()) return;
   if (S.add?.id) S.add = null; // edits you didn't save go; a new one you were adding is kept for next time
-  S.openId = null; S.addOpen = false; S.removing = null; sheetShown = false;
+  S.openId = null; S.addOpen = false; S.searchOpen = false; S.removing = null; sheetShown = false;
   closeSheetMotion($("sheet-root"), () => { if (!sheetOpen()) $("sheet-root").innerHTML = ""; }, fromDy);
 }
 window.addEventListener("popstate", () => {
@@ -508,6 +511,7 @@ async function openSheet(id: string) {
   else window.history.pushState({ sheet: id }, "");
   S.openId = id;
   S.addOpen = false;
+  S.searchOpen = false;
   S.removing = null;
   S.bdWho = "me";
   render();
@@ -522,6 +526,46 @@ async function openSheet(id: string) {
   }
 }
 
+// ---------- search: is a listing already in Stoop? ----------
+/** Open the search sheet, with what you last searched for (so you can go back to the results). */
+function openSearch() {
+  if (window.history.state?.sheet) window.history.replaceState({ sheet: "search" }, "");
+  else window.history.pushState({ sheet: "search" }, "");
+  S.search ??= { q: "", found: [] };
+  S.openId = null;
+  S.addOpen = false;
+  S.searchOpen = true;
+  render();
+  const box = $("search-q") as HTMLInputElement | null;
+  box?.focus({ preventScroll: true });
+  box?.select();
+}
+/** Listings still for rent are searched as you type; off-market ones are asked for once you pause. */
+let searchTimer: number | undefined;
+let searchAsked = 0;
+function searchTyped(q: string) {
+  const st = (S.search ??= { q: "", found: [] });
+  st.q = q;
+  const k = searchKey(q);
+  st.found = searchable(k) ? null : [];
+  drawResults();
+  clearTimeout(searchTimer);
+  if (!searchable(k)) return;
+  const ask = ++searchAsked;
+  searchTimer = window.setTimeout(async () => {
+    let found: FeedRow[] = [];
+    try { found = await api.findListings(k); } catch { /* offline or failed: the on-phone matches still show */ }
+    if (ask !== searchAsked || S.search !== st) return; // you've typed more since
+    st.found = found;
+    drawResults();
+  }, 350);
+}
+/** Just the results, so the box you're typing in isn't touched. */
+function drawResults() {
+  const el = document.getElementById("search-results");
+  if (el && S.searchOpen) el.innerHTML = searchResults();
+}
+
 // ---------- listings you add yourselves ----------
 /** Open the Add sheet: where you left off, with something shared from another app, or on a listing to edit. */
 function openAdd(next = S.add && !S.add.id ? S.add : emptyAdd()) {
@@ -529,6 +573,7 @@ function openAdd(next = S.add && !S.add.id ? S.add : emptyAdd()) {
   else window.history.pushState({ sheet: "add" }, "");
   S.add = next;
   S.openId = null;
+  S.searchOpen = false;
   S.addOpen = true;
   render();
   topOfSheet();
@@ -895,6 +940,14 @@ document.addEventListener("click", (e) => {
       case "pickavatar": $("avatar-file").click(); return;
       case "removeavatar": changeAvatar(() => api.removeAvatar(), "Photo removed"); return;
       case "add": openAdd(); return;
+      case "search": openSearch(); return;
+      case "searchopen": void openSheet(id); return;
+      case "searchadd": {
+        // not in Stoop: start adding it, with the link (if it was one) already filled in
+        const q = S.search?.q.trim() ?? "", k = searchKey(q);
+        openAdd(emptyAdd(k.path ? "" : q, k.path ? q.match(/\S*streeteasy\.com\S*/i)?.[0] ?? q : ""));
+        return;
+      }
       case "addread": readIntoForm(S.add!); drawSheet(); topOfSheet(); return;
       case "addback": S.add!.step = "paste"; S.add!.error = null; drawSheet(); topOfSheet(); return;
       case "addtick": toggleTick(S.add!, v); drawSheet(); return;
@@ -1034,6 +1087,7 @@ document.addEventListener("input", (e) => {
     return;
   }
   if (t.dataset.note) { noteChanged(t.dataset.note, t.value); return; }
+  if ("search" in t.dataset) { searchTyped(t.value); return; }
   const f = t.dataset.edit;
   if (!f || !t.dataset.id) return;
   const c = draftById(t.dataset.id);

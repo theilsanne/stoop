@@ -1,6 +1,7 @@
 // Everything the app reads or writes goes through this interface.
 // SupabaseApi talks to your project; DemoApi (demo.ts) runs on sample data.
 
+import { matches, searchable, type SearchKey } from "./search.ts";
 import { createClient } from "@supabase/supabase-js";
 import type {
   CommuteResult, CriteriaChange, Criterion, EnrichResult, FeedRow, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Stamp, Verdict,
@@ -26,6 +27,8 @@ export interface Api {
   feed(part?: "first" | "rest"): Promise<FeedRow[]>;
   /** Of these listings, the ones that have gone off the market. */
   offMarket(ids: string[]): Promise<FeedRow[]>;
+  /** Off-market listings matching a search (search.ts). Listings still for rent are searched on the phone. */
+  findListings(k: SearchKey): Promise<FeedRow[]>;
   /** Save a listing you added by hand, or changes to one (id). Returns its id. It's scored by the next rescore(). */
   saveListing(l: NewListing, id: string | null): Promise<string>;
   /** Delete a listing you added by hand, with both people's ratings, stamps and notes on it. */
@@ -231,6 +234,17 @@ export class SupabaseApi implements Api {
       rows.push(...(data as unknown as FeedRow[]));
     }
     return rows;
+  }
+
+  async findListings(k: SearchKey) {
+    if (!searchable(k)) return [];
+    let q = this.sb.from("feed").select(FEED_COLUMNS).eq("status", "off_market");
+    // narrow it down in the database by the most telling part, then match properly here
+    if (k.path) q = k.id ? q.or(`source_id.eq.${k.id},url.ilike.%${k.path}%`) : q.ilike("url", `%${k.path}%`);
+    else q = q.ilike("address", `%${[...k.words].sort((a, b) => b.length - a.length)[0]}%`);
+    const { data, error } = await q.order("last_seen_at", { ascending: false }).limit(100);
+    fail("Searching", error);
+    return (data as unknown as FeedRow[]).filter((r) => matches(r, k)).slice(0, 20);
   }
 
   async saveListing(l: NewListing, id: string | null) {

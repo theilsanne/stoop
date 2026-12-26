@@ -38,7 +38,10 @@ export interface State {
   whyOpen: Set<string>;    // feed cards with their score explanation expanded
   shown: number;           // feed cards rendered so far
   openId: string | null;   // listing detail sheet
-  add: AddState | null;    // the Add sheet: what's pasted and typed so far (kept if you close it)
+  add: AddState | null;
+  /** the search sheet: what's typed, and off-market matches from the database (null while asking) */
+  search: { q: string; found: FeedRow[] | null } | null;
+  searchOpen: boolean;    // the Add sheet: what's pasted and typed so far (kept if you close it)
   addOpen: boolean;
   removing: string | null; // the added listing whose Remove was tapped once
   bdWho: "me" | "partner";
@@ -70,7 +73,7 @@ export function initState(api: Api) {
     tab: savedTab(), lens: "both",
     filter: "passing", sort: store<Sort>("sort", "score"), feedView: store<"list" | "map">("feedView", "list"),
     mapLiked: store<Liked>("mapLiked", "all"), whyOpen: new Set(), shown: 40,
-    openId: null, add: null, addOpen: false, removing: null, bdWho: "me", lastVisit: store<number>("lastVisit", 0),
+    openId: null, add: null, search: null, searchOpen: false, addOpen: false, removing: null, bdWho: "me", lastVisit: store<number>("lastVisit", 0),
     loading: true, progress: [], saving: false, busy: new Set(), error: null, sentLinkTo: null, alerts: "checking",
     critFilter: store<"all" | "picks" | "differ">("critFilter", "all"),
     historyOpen: store<boolean>("historyOpen", false),
@@ -291,7 +294,9 @@ export function setLevel(target: { key?: string; id?: string }, level: Level) {
 }
 
 /** A listing by id, whether it's still for rent or gone off the market. */
-export const findRow = (id: string | null) => (id ? S.feed.find((r) => r.id === id) ?? S.gone.find((r) => r.id === id) : undefined);
+export const findRow = (id: string | null) => (id
+  ? S.feed.find((r) => r.id === id) ?? S.gone.find((r) => r.id === id) ?? S.search?.found?.find((r) => r.id === id)
+  : undefined);
 
 /** Listings either of you stamped or said Yes to. */
 export const likedIds = () => [...new Set([
