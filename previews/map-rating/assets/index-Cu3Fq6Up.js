@@ -155,7 +155,8 @@ ${v}`}class un extends Error{constructor({message:e,code:t,cause:i,name:s}){var 
         <label class="switch"><input type="checkbox" role="switch" id="subway-toggle" data-change="subway" ${mu.on?"checked":""}> Subway lines</label>
       </div>
     </div>
-    <p class="summary"><b>${t.length}</b> on the map${s?` · ${e.length-t.length} hidden by the thumbs-up filter`:""}${i?` · ${i} without a location`:""}</p>`}let ka=null;function s2(n){const e=Zt(n.id,gt()),t={yes:"thumbs-up",maybe:"question",no:"thumbs-down"},i=ka===n.id,s=Zt(n.id,dn()),r=s?`<span class="fan-them ${s}" title="${ve(Ht())}: ${Vo(s)}" aria-label="${ve(Ht())}: ${Vo(s)}">${Kt(t[s],{fill:!0,size:12})}</span>`:"";return`<div class="fan${i?" open":""}">${r}
+    <p class="summary"><b>${t.length}</b> on the map${s?` · ${e.length-t.length} hidden by the thumbs-up filter`:""}${i?` · ${i} without a location`:""}</p>`}let ka=null;function s2(n){const e=Zt(n.id,gt()),t={yes:"thumbs-up",maybe:"question",no:"thumbs-down"},i=ka===n.id,s=Zt(n.id,dn()),r=s?`<span class="fan-them ${s}" role="img" data-action="ratefan" data-id="${n.id}" data-tip="${ve(Ht())}: ${Vo(s)}"
+        aria-label="${ve(Ht())}: ${Vo(s)}">${Kt(t[s],{fill:!0,size:12})}</span>`:"";return`<div class="fan${i?" open":""}">${r}
     ${i?`<div class="fan-opts">${Fp(n.id)}</div>`:""}
     <button class="fan-btn${e?` set ${e}`:""}" data-action="ratefan" data-id="${n.id}" aria-expanded="${i}"
       aria-label="${e?`Your rating: ${Vo(e)}. Change it`:"Rate this listing"}">${e?Kt(t[e],{fill:!0,size:20}):Kt("thumbs-up",{size:20})}</button>
