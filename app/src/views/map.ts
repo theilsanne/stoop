@@ -72,20 +72,22 @@ function initial(id: string) {
 }
 
 /**
- * The pin: a dot colored by score, marked with how the two of you rated it (stages.ts ratingRank).
- * A Yes from either of you: a bigger dot with a thumbs-up, and a small initial for each person who
- * said it. A Maybe: a "?" in the dot. One No (the other hasn't rated): faded a little. Both No:
- * faded right back. Not rated yet: the plain dot.
+ * The pin: a dot colored by score. In the middle, how the two of you rated it together (stages.ts
+ * ratingRank): a Yes from either of you makes a bigger dot with a thumbs-up, a Maybe puts a "?" in it,
+ * one No fades it a little and both No fade it right back. Beside it, each person who has rated it
+ * gets their initial, colored by what they said (green Yes, amber Maybe, red No), so a split like
+ * your No and their Maybe shows as both.
  */
 function pinIcon(row: FeedRow, v: View) {
-  const mine = verdictOf(row.id, myId()) === "yes", theirs = verdictOf(row.id, partnerId()) === "yes";
-  const rank = ratingRank(verdictOf(row.id, myId()), verdictOf(row.id, partnerId()));
-  const liked = mine || theirs, maybe = rank === 2;
+  const mineV = verdictOf(row.id, myId()), theirsV = verdictOf(row.id, partnerId());
+  const rank = ratingRank(mineV, theirsV);
+  const liked = rank <= 1, maybe = rank === 2;
   const size = liked ? 28 : maybe ? 20 : v.score >= 70 ? 18 : 14;
   const mark = liked ? icon("thumbs-up", { fill: true, size: 15 }) : maybe ? icon("question", { fill: true, size: 13 }) : "";
+  const said = (verdict: string | null, who: string, side: string, id: string) =>
+    verdict ? `<span class="pin-by ${side} v-${verdict}" title="${esc(who)}: ${verdictText(verdict as never)}">${initial(id)}</span>` : "";
   const html = `<span class="pin-dot" style="--c:${tierColor(v.score)}">${mark}</span>`
-    + (mine ? `<span class="pin-by me" title="You">${initial(myId())}</span>` : "")
-    + (theirs ? `<span class="pin-by them" title="${esc(partnerName())}">${initial(partnerId())}</span>` : "");
+    + said(mineV, "You", "me", myId()) + said(theirsV, partnerName(), "them", partnerId());
   const tone = liked ? " liked" : maybe ? " maybe" : rank === 5 ? " nos" : rank === 4 ? " no" : "";
   return L.divIcon({ className: `pin${tone}`, html, iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2] });
 }
@@ -129,26 +131,20 @@ export function renderMapShell() {
       </div>
       <div class="maplegend">
         <span><i style="background:var(--accent)"></i>70+</span><span><i style="background:var(--warn)"></i>50–69</span><span><i style="background:var(--ink-2)"></i>under 50</span>
-        <span class="lg-like">${icon("thumbs-up", { fill: true, size: 13 })}Yes, with who</span>
+        <span class="lg-like">${icon("thumbs-up", { fill: true, size: 13 })}Yes</span>
         <span class="lg-like">${icon("question", { fill: true, size: 13 })}Maybe</span>
         <span class="lg-no"><i></i>faded: No</span>
+        <span class="lg-who"><b>${initial(myId())}</b> who said what</span>
         <label class="switch"><input type="checkbox" role="switch" id="subway-toggle" data-change="subway" ${showSubway.on ? "checked" : ""}> Subway lines</label>
       </div>
     </div>
     <p class="summary"><b>${shown.length}</b> on the map${filtered ? ` · ${here.length - shown.length} hidden by the thumbs-up filter` : ""}${missing ? ` · ${missing} without a location` : ""}</p>`;
 }
 
-// TEMPORARY, to compare two designs on the preview: ?rate=fan shows the one-button version.
-// The one you don't pick gets deleted.
-const FAN = new URLSearchParams(location.search).get("rate") === "fan";
-/** The listing whose rating button is opened out (fan version). */
+/** The listing whose rating button is opened out. */
 let fanOpen: string | null = null;
 
-/** Rating from the card, version 1: the same three buttons as a feed card, with the other person's word. */
-function rateRow(row: FeedRow) {
-  return `<div class="pop-rate">${verdictButtons(row.id)}<span class="other">${esc(partnerName())}: ${verdictText(verdictOf(row.id, partnerId()))}</span></div>`;
-}
-/** Version 2: one round button on the photo showing your rating; tap it and three fan out above it. */
+/** Rating from the card: one round button on the photo's edge showing your rating; tap it and the three choices fan out in an arc. */
 function rateFan(row: FeedRow) {
   const mine = verdictOf(row.id, myId());
   const ICON = { yes: "thumbs-up", maybe: "question", no: "thumbs-down" } as const;
@@ -196,13 +192,13 @@ function popup(row: FeedRow, v: View, width: number) {
       ${photos ? `<div class="pop-rent"><b>${rent}</b>${asking ? `<span>${asking}</span>` : ""}</div>` : ""}
     </div>
     <div class="cb">
-      ${FAN ? rateFan(row) : ""}
+      ${rateFan(row)}
       ${photos ? "" : `<div class="rent"><b>${rent}</b>${asking ? `<span>${asking}</span>` : ""}</div>`}
       <div class="addr">${esc(row.address)}${row.unit ? ` <span class="unit">${esc(row.unit)}</span>` : ""}</div>
       <div class="hood">${esc(row.neighborhood)}</div>
       <div class="specs">${beds(row.beds)} · ${row.baths ?? "–"} ba${row.sqft ? ` · ${row.sqft} ft²` : ""}</div>
       ${commuteLine(row)}
-      ${FAN ? `<div class="small pop-them">${esc(partnerName())}: ${verdictText(verdictOf(row.id, partnerId()))}</div>` : rateRow(row)}
+      <div class="small pop-them">${esc(partnerName())}: ${verdictText(verdictOf(row.id, partnerId()))}</div>
       <div class="pop-actions">
         ${maps ? `<a class="btn" href="${maps}" target="_blank" rel="noopener">Google Maps ↗</a>` : ""}
         <button class="btn primary" data-open="${row.id}">See more</button>

@@ -895,16 +895,12 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
 .search-sheet .none p{margin:0}
 
 /* Ratings on the map (views/map.ts). Pins: Maybe gets a "?", a No fades a little, both No fades right back. */
-.pin.no{opacity:.55}
-.pin.nos{opacity:.28}
+.pin.no .pin-dot{opacity:.55}
+.pin.nos .pin-dot{opacity:.28}
 .pin.maybe .pin-dot{color:#fff}
 .lg-no{display:inline-flex;align-items:center;gap:5px}
 .lg-no i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ink-2);opacity:.35}
-/* The card, version 1: a row of the three rating buttons, and the other person's word */
-.pop-rate{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
-.pop-rate .vbtn{height:34px;min-width:40px}
-.pop-rate .other{font-size:13px;color:var(--ink-2);margin-left:2px}
-/* Version 2: one round button straddling the photo's bottom edge; the three fan out above it */
+/* Rating from the card: one round button straddling the photo's bottom edge */
 .pop .cb{position:relative}
 .fan{position:absolute;right:14px;top:-22px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px}
 .fan-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 3px 12px rgba(0,0,0,.25);cursor:pointer;transition:transform .12s var(--ease)}
@@ -916,3 +912,22 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.fan-opts{animation:none}}
 .pop-them{margin-top:4px;color:var(--ink-2)}
 .pop:has(.fan) .ph-count{right:auto;left:auto;right:72px}
+
+/* Each person's initial on a pin, colored by what they said */
+.pin-by.v-yes{background:var(--good);color:#fff;border-color:var(--surface)}
+.pin-by.v-maybe{background:var(--warn);color:#fff;border-color:var(--surface)}
+.pin-by.v-no{background:var(--bad);color:#fff;border-color:var(--surface)}
+
+/* The fan opens in an arc through the main button's bottom-right quarter: Yes to the right, Maybe
+   diagonally down, No straight down. The card lets it spill over its edge onto the map. */
+.stoop-pop .leaflet-popup-content-wrapper{overflow:visible}
+.pop-ph{border-radius:16px 16px 0 0;overflow:hidden}
+.fan-opts{position:absolute;inset:0;display:block;animation:none}
+.fan-opts .vbtn{position:absolute;left:0;top:0;--r:66px;transform:translate(calc(cos(var(--a)) * var(--r)), calc(sin(var(--a)) * var(--r)));animation:fan-arc .22s var(--ease) both}
+.fan-opts .vbtn:nth-child(1){--a:0deg}
+.fan-opts .vbtn:nth-child(2){--a:45deg;animation-delay:.03s}
+.fan-opts .vbtn:nth-child(3){--a:90deg;animation-delay:.06s}
+@keyframes fan-arc{from{opacity:0;transform:translate(0,0) scale(.6)}}
+@media (prefers-reduced-motion:reduce){.fan-opts .vbtn{animation:none}}
+.lg-who{display:inline-flex;align-items:center;gap:5px}
+.lg-who b{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--good);color:#fff;font:700 9.5px/1 var(--mono)}
