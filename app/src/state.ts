@@ -14,7 +14,7 @@ export type Lens = "both" | "me" | "partner";
 export type LoadStep = "signin" | "listings" | "ratings" | "criteria";
 
 export type Filter = "passing" | "near" | "other" | "stamped" | "gone";
-export type Sort = "score" | "newest" | "rent";
+export type Sort = "score" | "newest" | "rent" | "rated";
 export type Liked = "all" | "me" | "partner" | "both"; // map: whose thumbs-up a listing needs
 
 export interface State {
@@ -298,3 +298,4 @@ export const likedIds = () => [...new Set([
   ...S.stamps.map((s) => s.listing_id),
   ...S.ratings.filter((r) => r.verdict === "yes").map((r) => r.listing_id),
 ])];
+

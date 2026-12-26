@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COLUMNS, columnOf, shouldShortlist, waitingFor } from "../app/src/stages.ts";
+import { COLUMNS, columnOf, ratingRank, shouldShortlist, waitingFor } from "../app/src/stages.ts";
 
 test("the board starts with Stamped, then the stored stages in order, without New", () => {
   assert.deepEqual(COLUMNS.map(([k]) => k),
@@ -47,4 +47,13 @@ test("both stamps never pull a listing back from a later stage", () => {
   for (const stage of ["shortlisted", "tour_requested", "toured", "applied", "won", "passed"] as const) {
     assert.equal(shouldShortlist(stage, true, true), false, stage);
   }
+});
+
+test("By rating: a Yes from either of you comes first; it's only a No when you both said No", () => {
+  const order = [
+    ["yes", "yes"], ["yes", "no"], ["maybe", null], [null, null], ["no", null], ["no", "no"],
+  ].map(([a, b]) => ratingRank(a as never, b as never));
+  assert.deepEqual(order, [0, 1, 2, 3, 4, 5]);
+  assert.equal(ratingRank(null, "yes"), 1);
+  assert.equal(ratingRank("maybe", "no"), 2);
 });

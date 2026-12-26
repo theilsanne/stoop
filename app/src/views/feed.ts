@@ -1,4 +1,5 @@
 import { icon } from "../icons.ts";
+import { ratingRank } from "../stages.ts";
 import { cardPhotos } from "./photos.ts";
 import { cardStamp, waitingDot } from "./stamps.ts";
 import {
@@ -106,12 +107,27 @@ export function card(row: FeedRow, v: View) {
     </div></article>`;
 }
 
+// The "By rating" order is worked out once and then held, so a card you rate stays where it is
+// instead of jumping away under your finger. It re-sorts when you change the sort, filter or tab,
+// or when the feed itself changes (a refresh brings new listings).
+let heldFor = "";
+const held = new Map<string, number>();
+const rank = (id: string): number => {
+  let r = held.get(id);
+  if (r == null) held.set(id, (r = ratingRank(verdictOf(id, myId()), verdictOf(id, partnerId()))));
+  return r;
+};
+
 /** A copy of the rows in the order picked in the sort dropdown. */
 export function sortRows<T extends { row: FeedRow; v: View }>(rows: T[]): T[] {
+  const key = `${S.sort}|${S.lens}|${S.filter}|${S.tab}|${S.feed.length}|${S.feedView}`;
+  if (key !== heldFor) { held.clear(); heldFor = key; }
   const by = {
     score: (a: T, b: T) => b.v.score - a.v.score,
     newest: (a: T, b: T) => Date.parse(b.row.first_seen_at) - Date.parse(a.row.first_seen_at),
     rent: (a: T, b: T) => (a.row.price ?? a.row.net_effective_rent ?? 1e9) - (b.row.price ?? b.row.net_effective_rent ?? 1e9),
+    // Yes first, then Maybe, then not rated, then No; best score first within each
+    rated: (a: T, b: T) => rank(a.row.id) - rank(b.row.id) || b.v.score - a.v.score,
   } as const;
   return rows.slice().sort(by[S.sort]);
 }
@@ -138,7 +154,7 @@ export function renderFeed() {
   // one dropdown for order and whose scores: "score:me" = sorted by score, scored for you only
   const sortOptions: [string, string][] = [
     ["score:both", "Best for both of us"], ["score:me", "Best for you"], ["score:partner", `Best for ${partnerName()}`],
-    ["newest:both", "Newest"], ["rent:both", "Lowest rent"],
+    ["newest:both", "Newest"], ["rent:both", "Lowest rent"], ["rated:both", "By rating: Yes first"],
   ];
   const current = `${S.sort}:${S.lens}`;
   const empties: Record<Filter, string> = {

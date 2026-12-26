@@ -35,3 +35,4 @@ test("whole-number columns get whole numbers, even when a listing says 12.5", ()
   assert.equal(row?.sqft, 700);
   assert.ok(Number.isInteger(row?.net_effective_rent));
 });
+

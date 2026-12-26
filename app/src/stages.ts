@@ -2,7 +2,7 @@
 // tested on its own. "Stamped" isn't a stored stage: it's a listing someone has stamped that has no
 // stage yet, so it needs no database change. Once both of you have stamped it, it's a shortlist.
 
-import { STAGES, type Stage } from "./types.ts";
+import { STAGES, type Stage, type Verdict } from "./types.ts";
 
 export type Column = "stamped" | Exclude<Stage, "new">;
 
@@ -23,3 +23,17 @@ export function waitingFor(stage: Stage, mine: boolean, theirs: boolean): "me" |
 
 /** Both of you stamped it and it hasn't moved on: it becomes a shortlist. A listing already further along stays put. */
 export const shouldShortlist = (stage: Stage, mine: boolean, theirs: boolean) => stage === "new" && mine && theirs;
+
+/**
+ * Where a listing goes in the "By rating" order, from both your verdicts (lower comes first). A Yes
+ * from either of you counts as a Yes; it's only a No when you both said No.
+ *   0 both Yes · 1 one Yes · 2 a Maybe · 3 nobody's rated it · 4 one No, the other hasn't rated · 5 both No
+ */
+export function ratingRank(a: Verdict | null, b: Verdict | null): number {
+  const yes = Number(a === "yes") + Number(b === "yes");
+  if (yes === 2) return 0;
+  if (yes === 1) return 1;
+  if (a === "maybe" || b === "maybe") return 2;
+  if (!a && !b) return 3;
+  return a === "no" && b === "no" ? 5 : 4;
+}
