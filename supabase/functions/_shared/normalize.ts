@@ -60,6 +60,9 @@ function positive(v: unknown): number | null {
   return n != null && n > 0 ? n : null;
 }
 
+/** For whole-number columns (rent, lease length, square feet): a listing can say "12.5", which the database refuses. */
+const whole = (n: number | null) => (n == null ? null : Math.round(n));
+
 function toBool(v: unknown): boolean | null {
   if (v == null) return null;
   if (typeof v === "boolean") return v;
@@ -232,17 +235,17 @@ export function normalize(item: Item, source = "streeteasy"): ListingRow | null 
     lat: toNumber(pick(item, ["geoPoint_latitude", "latitude", "lat", "geoPoint.latitude"])),
     lng: toNumber(pick(item, ["geoPoint_longitude", "longitude", "lng", "geoPoint.longitude"])),
     bbl: (pick(item, ["bbl", "building.bbl"]) as string) ?? null,
-    price,
-    net_effective_rent:
+    price: Math.round(price),
+    net_effective_rent: whole(
       positive(pick(item, ["netEffectivePrice", "pricing_netEffectiveRent", "net_effective_rent", "effectiveRent"]))
-      ?? netEffectiveRent(price, freeMonths, leaseTerm),
+      ?? netEffectiveRent(price, freeMonths, leaseTerm)),
     free_months: freeMonths,
-    lease_term_months: leaseTerm,
+    lease_term_months: whole(leaseTerm),
     no_fee: noFeeFrom(item, fees),
     fees,
     beds: toNumber(pick(item, ["bedroomCount", "propertyDetails_bedroomCount", "bedrooms", "beds"])),
     baths: toNumber(pick(item, ["fullBathroomCount", "propertyDetails_fullBathroomCount", "bathrooms", "baths"])),
-    sqft: positive(pick(item, ["livingAreaSize", "propertyDetails_livingAreaSize", "squareFeet", "sqft"])),
+    sqft: whole(positive(pick(item, ["livingAreaSize", "propertyDetails_livingAreaSize", "squareFeet", "sqft"]))),
     available_date: toDate(pick(item, ["availableAt", "availableDate", "available_date"])),
     amenities: amenitiesFrom(item),
     photos: photosFrom(item),

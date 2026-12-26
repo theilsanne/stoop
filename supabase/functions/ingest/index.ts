@@ -92,13 +92,22 @@ Deno.serve(async (req) => {
   // upsert; first_seen_at is left out so it keeps its original value
   const now = new Date().toISOString();
   const touched: { id: string; source_id: string; price: number; status: string }[] = [];
+  // a batch is saved in one go; if one listing in it is refused, save that batch one by one so the
+  // rest still get in, and report the ones that didn't (instead of failing, which Apify retries forever)
+  const save = (part: typeof rows) => db.from("listings")
+    .upsert(part.map((r) => ({ ...r, last_seen_at: now })), { onConflict: "source,source_id" })
+    .select("id, source_id, price, status");
+  const refused: { source_id: string; error: string }[] = [];
   for (const part of chunk(rows, 200)) {
-    const { data, error } = await db.from("listings")
-      .upsert(part.map((r) => ({ ...r, last_seen_at: now })), { onConflict: "source,source_id" })
-      .select("id, source_id, price, status");
-    if (error) return json({ error: `save listings: ${error.message}` }, 500);
-    touched.push(...data);
+    const { data, error } = await save(part);
+    if (!error) { touched.push(...data); continue; }
+    for (const one of part) {
+      const res = await save([one]);
+      if (res.error) refused.push({ source_id: one.source_id, error: res.error.message });
+      else touched.push(...res.data);
+    }
   }
+  if (refused.length && !touched.length) return json({ error: `save listings: ${refused[0].error}`, refused }, 500);
 
   // anything not seen recently has probably been rented
   const cutoff = new Date(Date.now() - OFF_MARKET_AFTER_HOURS * 3600e3).toISOString();
@@ -138,6 +147,7 @@ Deno.serve(async (req) => {
 
   const summary = {
     items: items.length, skipped_unusable: skipped, saved: touched.length,
+    ...(refused.length ? { refused } : {}),
     gone: touched.length - live.length,
     new: newIds.length, price_drops: drops.length, went_off_market: wentOff ?? 0,
     alerts,

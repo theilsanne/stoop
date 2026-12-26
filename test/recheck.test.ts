@@ -27,3 +27,11 @@ test("the re-check runs about weekly", () => {
   assert.equal(recheckDue("garbage", now), true);
 });
 
+
+test("whole-number columns get whole numbers, even when a listing says 12.5", () => {
+  const row = normalize({ id: "x1", rent: 3450.5, pricing_leaseTermMonths: 12.5, pricing_monthsFree: 1, livingAreaSize: 700.4 });
+  assert.equal(row?.price, 3451);
+  assert.equal(row?.lease_term_months, 13);
+  assert.equal(row?.sqft, 700);
+  assert.ok(Number.isInteger(row?.net_effective_rent));
+});
