@@ -1,5 +1,6 @@
 import type { Criterion, PersonScore } from "../../supabase/functions/_shared/scoring.ts";
 export type { Criterion, PersonScore };
+import type { Takeover } from "./takeover.ts";
 
 export type Verdict = "yes" | "maybe" | "no";
 export type Stage = "new" | "shortlisted" | "tour_requested" | "toured" | "applied" | "won" | "passed";
@@ -11,6 +12,8 @@ export const STAGES: [Stage, string][] = [
 
 export interface Listing {
   id: string;
+  /** "streeteasy", or "manual" for one you added yourselves. */
+  source: string;
   source_id: string;
   url: string;
   address: string | null;
@@ -54,6 +57,16 @@ export interface FeedRow extends Listing {
   commutes: Record<string, number> | null; // place id -> transit minutes
   description: string | null;               // the listing's own text (write-ins look in it)
   marks: Record<string, boolean> | null;    // write-ins ticked/unticked by hand, by criterion id
+  takeover: Takeover | null;                // the lease being taken over, on listings you added
+}
+
+/** A listing you add by hand (views/add.ts). */
+export interface NewListing extends Pick<Listing, "url" | "unit" | "neighborhood" | "beds" | "baths" | "available_date" | "no_fee" | "amenities"> {
+  address: string;
+  price: number;
+  /** the pasted post */
+  text: string;
+  takeover: Takeover | null;
 }
 
 export interface Place {

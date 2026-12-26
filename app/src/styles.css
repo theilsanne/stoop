@@ -859,3 +859,15 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
 @keyframes lstep-wait{50%{opacity:.35}}
 @keyframes lstep-rise{from{transform:scaleX(.15);opacity:.4}to{transform:scaleX(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.lstep.now,.lstep.just{animation:none}}
+
+/* ---- the Add sheet ---- */
+.flds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld.wide{grid-column:1/-1}
+.fld label{font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.fld input.text,.fld select.sm{width:100%;min-width:0;height:var(--h-md)}
+.fld input[type=date]{padding:0 8px;font-size:14px}
+.fld select.sm{font-size:14px;field-sizing:fixed}
+.box .hchips{margin-top:4px}
+.post summary{font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer}
+.post p{margin:8px 0 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
