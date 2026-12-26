@@ -50,6 +50,12 @@ function applyTheme(t: Theme | null) {
 applyTheme(store<Theme | null>("theme", null));
 // the phone's setting changing matters while you're following it
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (!store<Theme | null>("theme", null)) { applyTheme(null); render(); } });
+/** Settings' theme switch: follow the phone, or always light or dark. */
+function setTheme(pick: Theme | null) {
+  save("theme", pick);
+  applyTheme(pick);
+  render();
+}
 function toggleTheme() {
   const next: Theme = themeNow() === "dark" ? "light" : "dark";
   const pick = next === systemTheme() ? null : next;
@@ -156,9 +162,9 @@ export function render() {
   root.innerHTML = `<header class="top">
       <div class="brand"><h1>${icon("stairs", { size: 26, cls: "logo" })}Stoop</h1>${api.demo ? '<span class="tag">Demo · sample listings</span>' : ""}</div>
       <div class="top-actions">
-        <button class="btn" data-action="add" aria-label="Add a listing" ${S.loading ? "disabled" : ""}>Add</button>
+        <button class="who" data-action="add" aria-label="Add a listing" title="Add a listing" ${S.loading ? "disabled" : ""}>${icon("plus", { size: 20 })}</button>
         <button class="who" data-action="search" aria-label="Search listings" title="Is it in Stoop?" ${S.loading ? "disabled" : ""}>${icon("magnifying-glass", { size: 20 })}</button>
-        <button class="who" data-action="theme" aria-label="${themeNow() === "dark" ? "Switch to light theme" : "Switch to dark theme"}" title="${themeNow() === "dark" ? "Light theme" : "Dark theme"}">${icon(themeNow() === "dark" ? "sun" : "moon", { size: 20 })}</button>
+        <button class="who theme-btn" data-action="theme" aria-label="${themeNow() === "dark" ? "Switch to light theme" : "Switch to dark theme"}" title="${themeNow() === "dark" ? "Light theme" : "Dark theme"}">${icon(themeNow() === "dark" ? "sun" : "moon", { size: 20 })}</button>
         <button class="who" data-action="tab" data-v="settings" aria-label="Settings" title="Settings" aria-pressed="${S.tab === "settings"}">${icon("gear", { size: 20 })}</button>
       </div>
     </header>
@@ -1008,6 +1014,7 @@ document.addEventListener("click", (e) => {
         return;
       }
       case "theme": toggleTheme(); return;
+      case "themeset": setTheme(v === "light" || v === "dark" ? v : null); return;
       case "signout": void clearSnapshots(); api.signOut().then(() => { S.me = null; render(); }); return;
       case "resend": S.sentLinkTo = null; break;
       case "dismiss": S.error = null; break;

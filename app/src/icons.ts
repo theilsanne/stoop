@@ -11,6 +11,7 @@ import info from "@phosphor-icons/core/assets/regular/info.svg?raw";
 import gear from "@phosphor-icons/core/assets/regular/gear.svg?raw";
 import sun from "@phosphor-icons/core/assets/regular/sun.svg?raw";
 import moon from "@phosphor-icons/core/assets/regular/moon.svg?raw";
+import plus from "@phosphor-icons/core/assets/regular/plus.svg?raw";
 import magnifyingGlass from "@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw";
 import thumbsUp from "@phosphor-icons/core/assets/regular/thumbs-up.svg?raw";
 import stamp from "@phosphor-icons/core/assets/regular/stamp.svg?raw";
@@ -27,7 +28,7 @@ import questionFill from "@phosphor-icons/core/assets/fill/question-fill.svg?raw
 import thumbsDownFill from "@phosphor-icons/core/assets/fill/thumbs-down-fill.svg?raw";
 
 const REGULAR = {
-  stairs, "caret-left": caretLeft, "caret-right": caretRight, x, trash, info, gear, sun, moon, "magnifying-glass": magnifyingGlass, "thumbs-up": thumbsUp, question, "thumbs-down": thumbsDown,
+  stairs, "caret-left": caretLeft, "caret-right": caretRight, x, trash, info, gear, sun, moon, "magnifying-glass": magnifyingGlass, plus, "thumbs-up": thumbsUp, question, "thumbs-down": thumbsDown,
   stamp, star, "calendar-dots": calendarDots, binoculars, "paper-plane": paperPlane, key, archive,
 };
 const FILL: Partial<Record<IconName, string>> = { "thumbs-up": thumbsUpFill, question: questionFill, "thumbs-down": thumbsDownFill };

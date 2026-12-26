@@ -203,6 +203,13 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important}
 .ic{flex:none;display:block}
 .vbtn{display:inline-flex;align-items:center;justify-content:center;padding:6px 12px}
 .top-actions{display:flex;align-items:center;gap:8px}
+/* On a phone the header is the logo and three round buttons (Add, search, settings), a little smaller
+   so they sit level with the wordmark; the theme switch lives in Settings there. */
+@media (max-width:620px){
+  .top-actions{gap:6px}
+  .top-actions button.who{width:36px;height:36px}
+  .top-actions .theme-btn{display:none}
+}
 button.who{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0 !important;border-radius:50% !important}
 button.who[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
 @media (max-width:620px){

@@ -1,6 +1,6 @@
 import { S, myId, partner, partnerName, placeName } from "../state.ts";
 import { icon } from "../icons.ts";
-import { esc } from "../util.ts";
+import { esc, store } from "../util.ts";
 import { avatar } from "./avatar.ts";
 
 export function renderSettings() {
@@ -51,6 +51,7 @@ export function renderSettings() {
       })() : ""}
     </section>
     ${alertsPanel(me?.notify_threshold ?? 70)}
+    ${themePanel()}
     <section class="panel"><h2>Building records</h2>
       <p>HPD violations and 311 complaints from NYC Open Data. New listings are looked up as they arrive. ${(() => {
         const checked = S.feed.filter((r) => r.building_checked_at).length, total = S.feed.length;
@@ -96,4 +97,14 @@ export function renderSignIn() {
     <input id="email" type="email" class="text" autocomplete="email" required placeholder="you@example.com">
     <button class="btn primary" type="submit">Email me a sign-in link</button>
     ${S.error ? `<p class="err">${esc(S.error)}</p>` : ""}</form>`;
+}
+
+/** Light or dark. On a phone this is the only place to change it (the header keeps it on wider screens). */
+function themePanel() {
+  const pick = store<"light" | "dark" | null>("theme", null) ?? "auto";
+  const opt = (v: string, t: string) => `<button data-action="themeset" data-v="${v}" aria-pressed="${pick === v}">${t}</button>`;
+  return `<section class="panel"><h2>Theme</h2>
+    <p>Automatic follows your phone's light or dark setting.</p>
+    <div class="seg" role="group" aria-label="Theme">${opt("auto", "Automatic")}${opt("light", "Light")}${opt("dark", "Dark")}</div>
+  </section>`;
 }
