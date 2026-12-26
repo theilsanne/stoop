@@ -1,4 +1,5 @@
 import type { AlertState } from "./push.ts";
+import type { AddState } from "./views/add.ts";
 import type { ScorableListing } from "../../supabase/functions/_shared/scoring.ts";
 import type { Api } from "./api.ts";
 import type { Criterion, FeedRow, Me, PersonScore, Place, Profile, Rating, Stamp, Verdict } from "./types.ts";
@@ -37,6 +38,9 @@ export interface State {
   whyOpen: Set<string>;    // feed cards with their score explanation expanded
   shown: number;           // feed cards rendered so far
   openId: string | null;   // listing detail sheet
+  add: AddState | null;    // the Add sheet: what's pasted and typed so far (kept if you close it)
+  addOpen: boolean;
+  removing: string | null; // the added listing whose Remove was tapped once
   bdWho: "me" | "partner";
   lastVisit: number;       // for "new since your last visit"
   loading: boolean;
@@ -66,7 +70,7 @@ export function initState(api: Api) {
     tab: savedTab(), lens: "both",
     filter: "passing", sort: store<Sort>("sort", "score"), feedView: store<"list" | "map">("feedView", "list"),
     mapLiked: store<Liked>("mapLiked", "all"), whyOpen: new Set(), shown: 40,
-    openId: null, bdWho: "me", lastVisit: store<number>("lastVisit", 0),
+    openId: null, add: null, addOpen: false, removing: null, bdWho: "me", lastVisit: store<number>("lastVisit", 0),
     loading: true, progress: [], saving: false, busy: new Set(), error: null, sentLinkTo: null, alerts: "checking",
     critFilter: store<"all" | "picks" | "differ">("critFilter", "all"),
     historyOpen: store<boolean>("historyOpen", false),

@@ -26,6 +26,7 @@ const tier = (n: number) => (n >= 70 ? "hi" : n >= 50 ? "mid" : "");
 function badges(row: FeedRow) {
   const b: string[] = [];
   if (row.status === "off_market") b.push(`<span class="badge" data-tone="bad" title="StreetEasy says it's rented or no longer available">Off market</span>`);
+  if (row.takeover) b.push('<span class="badge">Takeover</span>');
   if (isNewSinceVisit(row)) b.push('<span class="badge" data-tone="accent">New</span>');
   if (row.no_fee) b.push('<span class="badge">No fee</span>');
   if (row.free_months) b.push(`<span class="badge">${row.free_months} mo free</span>`);
@@ -133,7 +134,7 @@ export function renderFeed() {
   const list = sortRows(g[S.filter]);
 
   const newCount = S.feed.filter(isNewSinceVisit).length;
-  const lastPull = S.feed.reduce((m, r) => (r.last_seen_at > m ? r.last_seen_at : m), "");
+  const lastPull = S.feed.reduce((m, r) => (r.source !== "manual" && r.last_seen_at > m ? r.last_seen_at : m), "");
   // one dropdown for order and whose scores: "score:me" = sorted by score, scored for you only
   const sortOptions: [string, string][] = [
     ["score:both", "Best for both of us"], ["score:me", "Best for you"], ["score:partner", `Best for ${partnerName()}`],
@@ -149,7 +150,7 @@ export function renderFeed() {
   };
 
   if (!S.feed.length) {
-    return `<div class="empty"><b>No listings yet.</b><br>Start your Apify task. When the run finishes, listings appear here.</div>`;
+    return `<div class="empty"><b>No listings yet.</b><br>Start your Apify task. When the run finishes, listings appear here.<br><br><button class="btn" data-action="add">Add one yourself</button></div>`;
   }
 
   return `<div class="toolbar">

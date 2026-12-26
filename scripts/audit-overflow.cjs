@@ -34,6 +34,10 @@ const { chromium } = require('playwright');
   const t = await p.$('[data-action="maplist"]'); if (t) { await t.click(); await p.waitForTimeout(500); for (const r of await check(p, `${w} map+list`)) all.add(r); }
   await go('[data-action="feedview"][data-v="list"]');
   await go('.card[data-open]'); for (const r of await check(p, `${w} sheet`)) all.add(r); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await go('[data-action="add"]'); for (const r of await check(p, `${w} add: paste`)) all.add(r);
+  await p.fill('#add-text', 'Lease takeover, 2 bed in Prospect Lefferts Gardens, $1,500/month, pay by Western Union, deposit before viewing. I am out of the country and will mail you the keys');
+  await go('[data-action="addread"]'); for (const r of await check(p, `${w} add: check`)) all.add(r); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await go('.card[data-open="d13"]'); await go('[data-action="removelisting"]'); for (const r of await check(p, `${w} takeover sheet`)) all.add(r); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   await go('nav.tabs [data-v="pipeline"]'); for (const r of await check(p, `${w} pipeline`)) all.add(r);
   await go('nav.tabs [data-v="criteria"]'); for (const r of await check(p, `${w} criteria`)) all.add(r);
   await go('[data-action="tab"][data-v="settings"]'); { for (const r of await check(p, `${w} settings`)) all.add(r); }

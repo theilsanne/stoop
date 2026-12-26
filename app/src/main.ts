@@ -17,6 +17,7 @@ import type { Criterion, FeedRow, Place, Profile, Rating, Stage, Stamp, Verdict 
 import { esc, save, store } from "./util.ts";
 import type { Level } from "./criteria-edit.ts";
 import { changeLog, refreshBars, renderCriteria, resetLive } from "./views/criteria.ts";
+import { editOf, emptyAdd, formSigns, readIntoForm, renderAdd, toggleTick, toListing, type AddFields } from "./views/add.ts";
 import { history, renderSheet, routes } from "./views/detail.ts";
 import { parseSort, renderFeed } from "./views/feed.ts";
 import { initDrag } from "./drag.ts";
@@ -111,16 +112,16 @@ function drawSheet() {
   const inside = active && root.contains(active) ? active : null;
   const focusKey = inside?.id ? `#${CSS.escape(inside.id)}`
     : inside?.dataset.action ? `[data-action="${inside.dataset.action}"][data-v="${inside.dataset.v ?? ""}"]` : null;
-  const sel = inside instanceof HTMLTextAreaElement ? [inside.selectionStart, inside.selectionEnd] as const : null;
+  const sel = inside instanceof HTMLTextAreaElement || (inside instanceof HTMLInputElement && inside.type === "text") ? [inside.selectionStart, inside.selectionEnd] as const : null;
   const inds = noteIndicators(root);
-  root.innerHTML = renderSheet();
+  root.innerHTML = S.addOpen && S.add ? renderAdd(S.add) : renderSheet();
   placeIndicators(root, inds);
   const sheet = root.querySelector<HTMLElement>(".sheet");
   if (sheet) sheet.scrollTop = top;
   if (focusKey) {
     const el = root.querySelector<HTMLElement>(focusKey);
     el?.focus({ preventScroll: true });
-    if (sel && el instanceof HTMLTextAreaElement) el.setSelectionRange(sel[0], sel[1]);
+    if (sel && (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement)) el.setSelectionRange(sel[0], sel[1]);
   }
 }
 
@@ -153,6 +154,7 @@ export function render() {
   root.innerHTML = `<header class="top">
       <div class="brand"><h1>${icon("stairs", { size: 26, cls: "logo" })}Stoop</h1>${api.demo ? '<span class="tag">Demo · sample listings</span>' : ""}</div>
       <div class="top-actions">
+        <button class="btn" data-action="add" aria-label="Add a listing" ${S.loading ? "disabled" : ""}>Add</button>
         <button class="who" data-action="theme" aria-label="${themeNow() === "dark" ? "Switch to light theme" : "Switch to dark theme"}" title="${themeNow() === "dark" ? "Light theme" : "Dark theme"}">${icon(themeNow() === "dark" ? "sun" : "moon", { size: 20 })}</button>
         <button class="who" data-action="tab" data-v="settings" aria-label="Settings" title="Settings" aria-pressed="${S.tab === "settings"}">${icon("gear", { size: 20 })}</button>
       </div>
@@ -168,6 +170,7 @@ export function render() {
   placeIndicators(root, inds);
   // the stamp is at hand on the list, and while a listing's sheet is open, where you can stamp it
   stamp.setShown((S.tab === "feed" && S.feedView === "list" && !S.loading && S.feed.length > 0) || !!S.openId);
+  if (S.addOpen) stamp.setShown(false);
   stamp.setFace(myFace(), inkOf(myId()), seal(myFace(), { size: 72, tilt: -8 }));
   syncTabsHeight();
   window.scrollTo(0, y);
@@ -196,7 +199,7 @@ export function render() {
     enterView(root.querySelector("main"), section(key) !== section(lastView));
   }
   lastView = key;
-  const open = !!S.openId;
+  const open = sheetOpen();
   if (open && !sheetShown) openSheetMotion($("sheet-root"));
   sheetShown = open;
 }
@@ -204,18 +207,20 @@ export function render() {
 // The open sheet gets a browser history entry, so the phone's back gesture closes it
 // instead of leaving the app. Closing it any other way steps that entry back off.
 let dragDy = 0;
+const sheetOpen = () => !!S.openId || S.addOpen;
 function closeSheet(fromDy = 0) {
-  if (!S.openId) return;
+  if (!sheetOpen()) return;
   if (window.history.state?.sheet) { dragDy = fromDy; window.history.back(); return; } // popstate does the closing
   shutSheet(fromDy);
 }
 function shutSheet(fromDy = 0) {
-  if (!S.openId) return;
-  S.openId = null; sheetShown = false;
-  closeSheetMotion($("sheet-root"), () => { if (!S.openId) $("sheet-root").innerHTML = ""; }, fromDy);
+  if (!sheetOpen()) return;
+  if (S.add?.id) S.add = null; // edits you didn't save go; a new one you were adding is kept for next time
+  S.openId = null; S.addOpen = false; S.removing = null; sheetShown = false;
+  closeSheetMotion($("sheet-root"), () => { if (!sheetOpen()) $("sheet-root").innerHTML = ""; }, fromDy);
 }
 window.addEventListener("popstate", () => {
-  if (S.openId && !window.history.state?.sheet) { const dy = dragDy; dragDy = 0; shutSheet(dy); }
+  if (sheetOpen() && !window.history.state?.sheet) { const dy = dragDy; dragDy = 0; shutSheet(dy); }
 });
 
 // whether the last thing the person did was a key press (vs a tap or click)
@@ -458,6 +463,8 @@ async function openSheet(id: string) {
   if (window.history.state?.sheet) window.history.replaceState({ sheet: id }, "");
   else window.history.pushState({ sheet: id }, "");
   S.openId = id;
+  S.addOpen = false;
+  S.removing = null;
   S.bdWho = "me";
   render();
   // focus moves into the sheet for keyboard and screen reader users; the ring only shows if they're using a keyboard
@@ -469,6 +476,67 @@ async function openSheet(id: string) {
     try { history.set(id, await api.priceHistory(id)); } catch { history.set(id, []); }
     if (S.openId === id) drawSheet();
   }
+}
+
+// ---------- listings you add yourselves ----------
+/** Open the Add sheet: where you left off, with something shared from another app, or on a listing to edit. */
+function openAdd(next = S.add && !S.add.id ? S.add : emptyAdd()) {
+  if (window.history.state?.sheet) window.history.replaceState({ sheet: "add" }, "");
+  else window.history.pushState({ sheet: "add" }, "");
+  S.add = next;
+  S.openId = null;
+  S.addOpen = true;
+  render();
+  topOfSheet();
+  ($(next.step === "paste" ? "add-text" : "close-sheet") as HTMLElement | null)?.focus({ preventScroll: true });
+}
+const topOfSheet = () => { const s = document.querySelector<HTMLElement>("#sheet-root .sheet"); if (s) s.scrollTop = 0; };
+
+/** Tell the person what's missing, and put them in that box. */
+function addProblem(error: string, focus?: string) {
+  S.add!.error = error;
+  drawSheet();
+  const box = focus ? document.getElementById(focus) : document.querySelector<HTMLElement>("#sheet-root .err");
+  box?.scrollIntoView({ block: "center" });
+  if (focus) box?.focus({ preventScroll: true });
+}
+
+async function saveAdded() {
+  const a = S.add;
+  if (!a || a.saving) return;
+  const out = toListing(a);
+  if ("error" in out) { addProblem(out.error, out.focus); return; }
+  a.saving = true; a.error = null;
+  drawSheet();
+  let id: string;
+  try { id = await api.saveListing(out.listing, a.id); }
+  catch (e) { a.saving = false; if (S.add === a && S.addOpen) addProblem(offline(e) ? "No connection. Try again in a moment." : e instanceof Error ? e.message : String(e)); else showError(e); return; }
+  const stillHere = S.addOpen && S.add === a;
+  if (S.add === a) S.add = null;
+  history.delete(id); routes.delete(id);
+  try { await api.rescore(); } catch (e) { showError(e); } // saved either way; it just has no score yet
+  try { S.feed = await api.feed(); } catch (e) { S.addOpen = false; showError(e); return; }
+  toast(a.id ? "Saved" : "Added");
+  if (stillHere && findRow(id)) { void openSheet(id); topOfSheet(); } else render();
+  // building records and commute times take a little longer, so they fill in behind
+  const [b, c] = await Promise.all([api.enrich().catch(() => null), api.commute().catch(() => null)]);
+  if (b?.geocoded || b?.buildings_checked || c?.computed) {
+    try { S.feed = await api.feed(); routes.delete(id); render(); } catch { /* they show on the next load */ }
+  }
+}
+
+async function removeAdded(id: string) {
+  if (S.removing !== id) { S.removing = id; drawSheet(); return; }
+  try {
+    await api.removeListing(id);
+    S.feed = S.feed.filter((r) => r.id !== id);
+    S.gone = S.gone.filter((r) => r.id !== id);
+    S.stamps = S.stamps.filter((s) => s.listing_id !== id);
+    S.ratings = S.ratings.filter((r) => r.listing_id !== id);
+    closeSheet();
+    render();
+    toast("Removed");
+  } catch (e) { S.removing = null; showError(e); }
 }
 
 async function rate(id: string, v: Verdict) {
@@ -657,6 +725,16 @@ async function alertsAction(run: () => Promise<void>) {
 /** A tapped alert opens the app at ?open=<listing>: show that listing. */
 function openFromLink() {
   const params = new URLSearchParams(location.search);
+  // shared to Stoop from another app's Share menu (share_target in the manifest)
+  const shared = ["share_title", "share_text", "share_url"].map((k) => { const v = params.get(k)?.trim() ?? ""; params.delete(k); return v; });
+  if (shared.some(Boolean)) {
+    window.history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
+    const [title, text, link] = shared, words = [title, text].filter((x, i, all) => x && all.indexOf(x) === i).join("\n");
+    const url = link || words.match(/https?:\/\/\S+/)?.[0] || "";
+    S.tab = "feed";
+    openAdd(emptyAdd(words.replace(url, "").trim(), url));
+    return;
+  }
   const id = params.get("open");
   if (!id) return;
   params.delete("open");
@@ -757,6 +835,13 @@ document.addEventListener("click", (e) => {
       case "takeback": void takeBack(id); return;
       case "pickavatar": $("avatar-file").click(); return;
       case "removeavatar": changeAvatar(() => api.removeAvatar(), "Photo removed"); return;
+      case "add": openAdd(); return;
+      case "addread": readIntoForm(S.add!); drawSheet(); topOfSheet(); return;
+      case "addback": S.add!.step = "paste"; S.add!.error = null; drawSheet(); topOfSheet(); return;
+      case "addtick": toggleTick(S.add!, v); drawSheet(); return;
+      case "addsave": void saveAdded(); return;
+      case "editlisting": { const row = findRow(id); if (row) openAdd(editOf(row)); return; }
+      case "removelisting": void removeAdded(id); return;
       case "bdwho": S.bdWho = v as "me" | "partner"; drawSheet(); return;
       case "peek": S.lens = v as Lens; S.sort = "score"; S.tab = "feed"; S.filter = "passing"; window.scrollTo(0, 0); break;
       case "level": {
@@ -850,13 +935,14 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight") stepStrip(strip, 1);
     return;
   }
-  if (e.key === "Escape" && S.openId) closeSheet();
+  if (e.key === "Escape" && sheetOpen()) closeSheet();
   const t = e.target as HTMLElement;
   if ((e.key === "Enter" || e.key === " ") && t.matches(".card[data-open]")) { e.preventDefault(); openSheet(t.dataset.open!); }
 });
 
 document.addEventListener("change", (e) => {
   const t = e.target as HTMLSelectElement;
+  if (t.dataset.add === "kind") { drawSheet(); return; } // a new lease has no end date or landlord to ask about
   if (t.dataset.change) holdInPlace(t); // dropdowns and toggles stay where they are too
   if (t.dataset.change === "sort") {
     const { sort, lens } = parseSort(t.value);
@@ -880,6 +966,14 @@ document.addEventListener("change", (e) => {
 
 document.addEventListener("input", (e) => {
   const t = e.target as HTMLInputElement;
+  if (t.dataset.add && S.add) {
+    const k = t.dataset.add;
+    if (k === "text" || k === "url") S.add[k] = t.value;
+    else (S.add.fields as unknown as Record<string, string>)[k as keyof AddFields] = t.value;
+    const box = document.getElementById("add-signs"); // the warnings follow what you type
+    if (box) box.innerHTML = formSigns(S.add);
+    return;
+  }
   if (t.dataset.note) { noteChanged(t.dataset.note, t.value); return; }
   const f = t.dataset.edit;
   if (!f || !t.dataset.id) return;

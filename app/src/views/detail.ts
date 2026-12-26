@@ -1,7 +1,9 @@
 import { mentions } from "../../../supabase/functions/_shared/scoring.ts";
 import { S, findRow, myId, partnerId, partnerName, personScore, placeName, ratingOf, verdictOf, viewOf, myCriteria } from "../state.ts";
 import { STAGES, type FeedRow, type PricePoint } from "../types.ts";
-import { ago, beds, esc, fmtDate, money, routeHTML, googleMapsUrl } from "../util.ts";
+import { ago, beds, esc, fmtDate, fmtDateYear, money, routeHTML, googleMapsUrl } from "../util.ts";
+import { KIND_LABEL, LANDLORD_LABEL, siteName, warningSigns } from "../takeover.ts";
+import { scraped, signsBox } from "./add.ts";
 import { verdictButtons, verdictText } from "./feed.ts";
 import { sheetPhotos } from "./photos.ts";
 import { sheetStamp } from "./stamps.ts";
@@ -56,6 +58,22 @@ function writeIns(row: FeedRow) {
   }).join("")}</ul></div>`;
 }
 
+/** On listings you added: the lease being taken over, warning signs in the post, and edit or remove. */
+function added(row: FeedRow) {
+  if (row.source !== "manual") return "";
+  const t = row.takeover, text = row.description ?? "";
+  return `<div class="box"><h3>${t ? "Lease takeover" : "Added by you two"}</h3>
+    ${t ? `<div class="kv">
+      <div><span>Type</span><b>${KIND_LABEL[t.kind]}</b></div>
+      <div><span>Lease ends</span><b>${t.lease_end ? fmtDateYear(t.lease_end) : "Not known"}</b></div>
+      <div><span>Landlord agreed</span><b>${LANDLORD_LABEL[t.landlord]}</b></div>
+    </div>` : ""}
+    ${signsBox(warningSigns(text, row, scraped()), text)}
+    ${text ? `<details class="post"><summary>The post</summary><p>${esc(text)}</p></details>` : ""}
+    <div class="btnrow"><button class="btn sm-btn" data-action="editlisting" data-id="${row.id}">Edit</button>
+      <button class="btn sm-btn" data-action="removelisting" data-id="${row.id}">${S.removing === row.id ? "Tap again to remove for both" : "Remove"}</button></div></div>`;
+}
+
 export function renderSheet() {
   const row = findRow(S.openId);
   if (!row) return "";
@@ -97,9 +115,10 @@ export function renderSheet() {
       <div><span>Listed</span><b>${ago(row.listed_at ?? row.first_seen_at)}</b></div>
     </div>
     ${amen.length ? `<div class="amen">${amen.map((a) => `<span class="pill">${esc(a)}</span>`).join("")}</div>` : ""}
-    <div class="ext-row">${row.url ? `<a class="btn primary ext" href="${esc(row.url)}" target="_blank" rel="noopener">Open on StreetEasy ↗</a>` : ""}${
+    <div class="ext-row">${row.url ? `<a class="btn primary ext" href="${esc(row.url)}" target="_blank" rel="noopener">Open on ${esc(siteName(row.url))} ↗</a>` : ""}${
       googleMapsUrl(row) ? `<a class="btn ext" href="${googleMapsUrl(row)}" target="_blank" rel="noopener">Google Maps ↗</a>` : ""}</div></div>
 
+    ${added(row)}
     <div class="box"><h3>Why it scores ${v.scored ? v.score : "–"} for both of you</h3>
       <div class="seg" role="group" aria-label="Whose breakdown">${(["me", "partner"] as const).map((w) => {
         const p = personScore(row, w);

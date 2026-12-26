@@ -12,6 +12,9 @@ export function fmtDate(d: string | null | undefined) {
   return `${MONTHS[m - 1]} ${day}${y === now || y === now + 1 ? "" : ", " + y}`;
 }
 
+/** "Sep 30, 2027": always with the year, for dates where which year matters. */
+export const fmtDateYear = (d: string) => { const s = fmtDate(d); return /, \d{4}$/.test(s) ? s : `${s}, ${d.slice(0, 4)}`; };
+
 export function ago(iso: string | null | undefined) {
   if (!iso) return "";
   const h = (Date.now() - Date.parse(iso)) / 3600e3;

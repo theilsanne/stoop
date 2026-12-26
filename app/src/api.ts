@@ -3,7 +3,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import type {
-  CommuteResult, CriteriaChange, Criterion, EnrichResult, FeedRow, Me, Place, PricePoint, Profile, Rating, Stage, Stamp, Verdict,
+  CommuteResult, CriteriaChange, Criterion, EnrichResult, FeedRow, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Stamp, Verdict,
 } from "./types.ts";
 
 export interface TestResult { phones: number; sent: number; failed: number; removed: number; errors: string[] }
@@ -26,6 +26,10 @@ export interface Api {
   feed(part?: "first" | "rest"): Promise<FeedRow[]>;
   /** Of these listings, the ones that have gone off the market. */
   offMarket(ids: string[]): Promise<FeedRow[]>;
+  /** Save a listing you added by hand, or changes to one (id). Returns its id. It's scored by the next rescore(). */
+  saveListing(l: NewListing, id: string | null): Promise<string>;
+  /** Delete a listing you added by hand, with both people's ratings, stamps and notes on it. */
+  removeListing(id: string): Promise<void>;
   ratings(): Promise<Rating[]>;
   setRating(listingId: string, verdict: Verdict | null, note: string | null): Promise<void>;
   stamps(): Promise<Stamp[]>;
@@ -77,14 +81,18 @@ export async function geocodeNyc(address: string): Promise<{ lat: number; lng: n
 }
 
 const FEED_COLUMNS = [
-  "id", "source_id", "url", "address", "unit", "neighborhood", "lat", "lng",
+  "id", "source", "source_id", "url", "address", "unit", "neighborhood", "lat", "lng",
   "price", "net_effective_rent", "free_months", "lease_term_months", "no_fee",
   "beds", "baths", "sqft", "available_date", "amenities", "photos",
   "listed_at", "first_seen_at", "last_seen_at",
   "score", "passes", "near_miss", "failed", "per_person", "stage", "verdicts",
   "bbl", "hpd_open_violations", "hpd_class_c_open", "complaints_311_12mo", "building_checked_at", "commutes",
-  "description", "marks", "status",
+  "description", "marks", "status", "takeover:raw->takeover",
 ].join(",");
+
+/** Ingest marks anything it hasn't seen for a month as off the market. It never sees a listing you added,
+ *  so those are dated this far ahead and stay until one of you removes them. */
+const KEEP_DAYS = 730;
 
 const CRITERION_COLUMNS =
   "id,owner_id,label,kind,field,operator,value,weight,near_miss_margin,active,sort_order";
@@ -223,6 +231,36 @@ export class SupabaseApi implements Api {
       rows.push(...(data as unknown as FeedRow[]));
     }
     return rows;
+  }
+
+  async saveListing(l: NewListing, id: string | null) {
+    const { text, takeover, ...cols } = l;
+    let spot: { lat: number; lng: number } | null = null;
+    // no match (cross streets, say) still saves; the listing just has no pin or commute times
+    try { spot = await geocodeNyc(/brooklyn/i.test(l.address) ? l.address : `${l.address}, Brooklyn`); } catch { /* no pin */ }
+    // no id or price inside raw: that's how rescore knows to leave these features as you set them
+    const row = { ...cols, lat: spot?.lat ?? null, lng: spot?.lng ?? null, net_effective_rent: l.price, raw: { description: text || null, takeover } };
+    if (id) {
+      const { data: old, error: readErr } = await this.sb.from("listings").select("address").eq("id", id).single();
+      fail("Reading the listing", readErr);
+      const moved = (old as { address: string | null }).address !== l.address;
+      // a new address needs its building and commutes looked up again
+      const { error } = await this.sb.from("listings").update({ ...row, ...(moved ? { bbl: null } : {}) }).eq("id", id).eq("source", "manual");
+      fail("Saving the listing", error);
+      if (moved) await this.sb.from("commutes").delete().eq("listing_id", id);
+      return id;
+    }
+    const { data, error } = await this.sb.from("listings").insert({
+      ...row, source: "manual", source_id: l.url || crypto.randomUUID(), last_seen_at: new Date(Date.now() + KEEP_DAYS * 864e5).toISOString(),
+    }).select("id").single();
+    if (error?.code === "23505") throw new Error("That link is already in Stoop.");
+    fail("Saving the listing", error);
+    return (data as { id: string }).id;
+  }
+
+  async removeListing(id: string) {
+    const { error } = await this.sb.from("listings").delete().eq("id", id).eq("source", "manual");
+    fail("Removing the listing", error);
   }
 
   async ratings() {

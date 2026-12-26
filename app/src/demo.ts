@@ -6,7 +6,7 @@ import { groupByOwner, scoreListing } from "../../supabase/functions/_shared/sco
 import type { Api } from "./api.ts";
 import { isNewId } from "./api.ts";
 import type {
-  CriteriaChange, Criterion, FeedRow, Listing, Me, Place, PricePoint, Profile, Rating, Stage, Stamp, Verdict,
+  CriteriaChange, Criterion, FeedRow, Listing, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Stamp, Verdict,
 } from "./types.ts";
 
 const YOU = "demo-you", PARTNER = "demo-partner";
@@ -20,7 +20,7 @@ function L(
   const net = free ? Math.round((price * (lease - free)) / lease) : price;
   const seen = new Date(Date.now() - hoursAgo * HOUR).toISOString();
   return {
-    id, source_id: id, url: "https://streeteasy.com/", address, unit: null, neighborhood: hood,
+    id, source: "streeteasy", source_id: id, url: "https://streeteasy.com/", address, unit: null, neighborhood: hood,
     lat: null, lng: null, price, net_effective_rent: net, free_months: free || null,
     lease_term_months: free ? lease : null, no_fee: true, beds, baths, sqft: null, available_date: avail,
     amenities: {
@@ -64,6 +64,10 @@ const DESC: Record<string, string> = {
   d8: "Big eat-in kitchen, home office nook, bike storage.",
 };
 
+/** Lease takeovers, by listing: the sample one, and any you add in the demo. */
+const TAKEOVERS: Record<string, FeedRow["takeover"]> = { d13: { kind: "assignment", lease_end: "2027-09-30", landlord: "says" } };
+DESC.d13 = "Lease takeover! Sunny 2 bed in Crown Heights, cats ok, dishwasher. Lease ends September 30, 2027 with option to renew. Landlord is aware. Deposit by Zelle.";
+
 const T = true, F = false;
 /** The sample listing that has gone off the market. */
 const GONE = "d4";
@@ -81,13 +85,15 @@ const LISTINGS = [
   L("d10", "246 Halsey St #1", "Bedford-Stuyvesant", 2800, 0, 12, 1, 1, "2026-11-15", [F, F, F, T, F], 72),
   L("d11", "177 Rochester Av #4A", "Weeksville", 3500, 0, 12, 2, 1, "2026-12-01", [T, T, T, T, F], 30),
   L("d12", "302 Midwood St #1R", "Prospect Lefferts Gardens", 3250, 1, 12, 2, 1, "2027-04-15", [T, F, T, T, F], 10),
+  { ...L("d13", "655 Park Pl #2L", "Crown Heights", 3150, 0, 12, 2, 1, "2027-02-01", [F, F, T, F, F], 4),
+    source: "manual", url: "https://newyork.craigslist.org/", photos: [] },
 ];
 
 // approximate locations of the sample addresses
 const COORDS: Record<string, [number, number]> = {
   d1: [40.6722, -73.9505], d2: [40.6758, -73.9525], d3: [40.6775, -73.9705], d4: [40.6748, -73.9575],
   d5: [40.6825, -73.9475], d6: [40.6890, -73.9620], d7: [40.6875, -73.9745], d8: [40.6705, -73.9415],
-  d9: [40.6755, -73.9605], d10: [40.6835, -73.9410], d11: [40.6745, -73.9285], d12: [40.6600, -73.9500],
+  d13: [40.6737, -73.9560], d9: [40.6755, -73.9605], d10: [40.6835, -73.9410], d11: [40.6745, -73.9285], d12: [40.6600, -73.9500],
 };
 for (const l of LISTINGS) [l.lat, l.lng] = COORDS[l.id] ?? [null, null];
 // sample building records: [open HPD violations, of which class C, 311 complaints in 12 months]
@@ -189,11 +195,24 @@ export class DemoApi implements Api {
         hpd_open_violations: v ?? null, hpd_class_c_open: c ?? null, complaints_311_12mo: n ?? null,
         building_checked_at: v == null ? null : new Date().toISOString(),
         commutes: Object.keys(commutes).length ? commutes : null,
-        description, marks: Object.keys(marks).length ? marks : null,
+        takeover: TAKEOVERS[l.id] ?? null, description, marks: Object.keys(marks).length ? marks : null,
         status: l.id === GONE ? "off_market" as const : "active" as const };
     });
   }
 
+  async saveListing(l: NewListing, id: string | null) {
+    const { text, takeover, ...cols } = l;
+    if (!id && l.url && LISTINGS.some((x) => x.source_id === l.url)) throw new Error("That link is already in Stoop.");
+    const key = id ?? `add${++seq}`, old = LISTINGS.findIndex((x) => x.id === key), now = new Date().toISOString();
+    const row = {
+      id: key, source: "manual", source_id: l.url || key, lat: null, lng: null, free_months: null, lease_term_months: null, sqft: null, photos: [],
+      listed_at: null, first_seen_at: now, last_seen_at: now, history: [l.price], ...(old >= 0 ? LISTINGS[old] : {}), ...cols, net_effective_rent: l.price,
+    };
+    if (old >= 0) LISTINGS[old] = row; else LISTINGS.push(row);
+    DESC[key] = text; TAKEOVERS[key] = takeover;
+    return key;
+  }
+  async removeListing(id: string) { const i = LISTINGS.findIndex((x) => x.id === id && x.source === "manual"); if (i >= 0) LISTINGS.splice(i, 1); }
   async ratings() { return this.ratingRows.map((r) => ({ ...r })); }
   async setRating(listingId: string, verdict: Verdict | null, note: string | null) {
     const r = this.ratingRows.find((r) => r.listing_id === listingId && r.user_id === YOU);
@@ -234,6 +253,7 @@ export class DemoApi implements Api {
   async removePlace(id: string) { this.placeRows = this.placeRows.filter((p) => p.id !== id); }
   async commute(_redo?: boolean) { return { computed: 0, failed: 0, remaining: 0, errors: [] }; }
   async commuteRoutes(id: string): Promise<Record<string, string>> {
+    if (!MINUTES[id]) return {};
     const lines = [["A", "C"], ["2", "3"], ["G", "L"], ["Q"], ["B44", "L"]][Number(id.replace(/\D/g, "")) % 5];
     return Object.fromEntries((await this.places()).map((p) => [p.id, ["Walk 5", ...lines, "Walk 6"].join(" → ")]));
   }
