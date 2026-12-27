@@ -928,16 +928,22 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
 @keyframes fan-arc{from{opacity:0;transform:translate(0,0) scale(.6)}}
 @media (prefers-reduced-motion:reduce){.fan-opts .vbtn{animation:none}}
 /* The other person's rating on the fan button: a small badge with its icon, in its colour */
+.fan-them.tip{position:absolute}
 .fan-them{position:absolute;left:-6px;top:-6px;z-index:3;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;border:2px solid var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer}
-/* "Noah: Maybe", after resting on the badge for 2 seconds */
-.fan-them::after{content:attr(data-tip);position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--surface);font:600 12px/1.2 var(--body);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s 0s}
-.fan-them:hover::after{opacity:1;transition-delay:2s}
+
 .fan-them.yes{--c:var(--good)}
 .fan-them.maybe{--c:var(--warn)}
 .fan-them.no{--c:var(--bad)}
 
-/* A small hover tooltip (also on tap or keyboard focus): text from data-tip, one item per line */
-.has-tip{position:relative;cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
-.has-tip::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:20;padding:6px 10px;border-radius:8px;background:var(--ink);color:var(--surface);font:500 12.5px/1.5 var(--body);white-space:pre;opacity:0;pointer-events:none;transform:translateY(-2px);transition:opacity .12s,transform .12s;box-shadow:var(--lift)}
-.has-tip:hover::after,.has-tip:focus-visible::after,.has-tip:focus::after{opacity:1;transform:none;transition-delay:.25s}
-.has-tip:focus{outline:none}
+/* The tooltip: put class "tip" and data-tip="…" on anything (a line break in data-tip starts a new
+   line). It shows below on hover, tap or keyboard focus. .tip-left shows it to the left instead;
+   .tip-slow waits 2s on hover. One look everywhere: a small dark label. */
+.tip{position:relative}
+.tip::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:20;padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--surface);font:600 12px/1.5 var(--body);white-space:pre;opacity:0;pointer-events:none;transition:opacity .15s 0s}
+.tip:hover::after,.tip:focus-visible::after{opacity:1;transition-delay:.25s}
+.tip.tip-left::after{left:auto;top:50%;right:calc(100% + 6px);transform:translateY(-50%)}
+.tip.tip-slow:hover::after{transition-delay:2s}
+.tip:focus{outline:none}
+/* text with a tooltip reads as such: a dotted underline */
+.tip-text{cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+.tip-text:focus::after{opacity:1}

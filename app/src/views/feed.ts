@@ -184,7 +184,7 @@ export function renderFeed() {
           `<button data-action="feedview" data-v="${k}" aria-pressed="${S.feedView === k}">${k === "list" ? "List" : "Map"}</button>`).join("")}</div>
       </div>
     </div>
-    ${S.feedView === "map" ? renderMapShell() : `<p class="summary"><b>${S.feed.length}</b> listings${newCount ? ` · <span class="has-tip" tabindex="0" data-tip="${newWhere}" aria-label="${newCount} new since your last visit. ${newWhere.replaceAll("&#10;", ", ")}"><b>${newCount}</b> new since your last visit</span>` : ""}${lastPull ? ` · last pulled ${ago(lastPull)}` : ""}</p>
+    ${S.feedView === "map" ? renderMapShell() : `<p class="summary"><b>${S.feed.length}</b> listings${newCount ? ` · <span class="tip tip-text" tabindex="0" data-tip="${newWhere}" aria-label="${newCount} new since your last visit. ${newWhere.replaceAll("&#10;", ", ")}"><b>${newCount}</b> new since your last visit</span>` : ""}${lastPull ? ` · last pulled ${ago(lastPull)}` : ""}</p>
     ${list.length ? `<div class="grid">${list.slice(0, S.shown).map((x) => card(x.row, x.v)).join("")}</div>
       ${list.length > S.shown ? `<div class="more"><button class="btn" data-action="more">Show ${Math.min(40, list.length - S.shown)} more of ${list.length - S.shown}</button></div>` : ""}`
       : `<div class="empty">${empties[S.filter]}</div>`}`}`;

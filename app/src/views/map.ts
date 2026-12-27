@@ -150,7 +150,7 @@ function rateFan(row: FeedRow) {
   const theirs = verdictOf(row.id, partnerId());
   const badge = theirs
     // tapping it does what the button does; resting on it for 2s says whose rating it is
-    ? `<span class="fan-them ${theirs}" role="img" data-action="ratefan" data-id="${row.id}" data-tip="${esc(partnerName())}: ${verdictText(theirs)}"
+    ? `<span class="fan-them tip tip-left tip-slow ${theirs}" role="img" data-action="ratefan" data-id="${row.id}" data-tip="${esc(partnerName())}: ${verdictText(theirs)}"
         aria-label="${esc(partnerName())}: ${verdictText(theirs)}">${icon(ICON[theirs], { fill: true, size: 12 })}</span>` : "";
   return `<div class="fan${open ? " open" : ""}">${badge}
     ${open ? `<div class="fan-opts">${verdictButtons(row.id)}</div>` : ""}
