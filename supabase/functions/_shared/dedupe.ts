@@ -47,3 +47,54 @@ export function findDupes(added: (Comparable & { id: string })[], scraped: (Comp
   }
   return out;
 }
+
+export interface Copy extends Comparable {
+  id: string;
+  source: string;
+  status: string;
+  last_seen_at: string;
+  takeover?: unknown;
+}
+
+/**
+ * Which flat a scraped listing is, so relists group together: its StreetEasy unit page
+ * ("/building/tensixty-pacific/305") when it has one, otherwise address and unit. No unit and no
+ * unit page: no key, since "123 Main St" alone could be several flats.
+ */
+export function flatKey(c: Comparable) {
+  const path = linkPath(c.url);
+  if (path?.startsWith("/building/") && path.split("/").length >= 4) return path;
+  const unit = unitKey(c.unit);
+  return c.address && unit ? `${tidy(c.address)}|${unit}` : null;
+}
+
+/**
+ * Every merge to make, as [copy to merge away, copy to keep]:
+ *  - a listing you added by hand that matches a scraped one (not a takeover: that's a different deal)
+ *  - older StreetEasy listings of the same flat (StreetEasy gives a relist a new listing number):
+ *    the copy kept is the one still for rent and most recently seen
+ */
+export function planMerges(copies: Copy[]): [string, string][] {
+  const scraped = copies.filter((c) => c.source !== "manual");
+  const out: [string, string][] = [];
+  const merged = new Set<string>();
+  const byFlat = new Map<string, Copy[]>();
+  for (const c of scraped) {
+    const k = flatKey(c);
+    if (k) (byFlat.get(k) ?? byFlat.set(k, []).get(k)!).push(c);
+  }
+  const keeper = (group: Copy[]) => [...group].sort((a, b) =>
+    Number(b.status === "active") - Number(a.status === "active") || Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at))[0];
+  for (const group of byFlat.values()) {
+    if (group.length < 2) continue;
+    const keep = keeper(group);
+    for (const c of group) if (c.id !== keep.id) { out.push([c.id, keep.id]); merged.add(c.id); }
+  }
+  const live = scraped.filter((c) => !merged.has(c.id));
+  for (const a of copies) {
+    if (a.source !== "manual" || a.takeover === true) continue;
+    const twins = live.filter((s) => sameListing(a, s));
+    if (twins.length) out.push([a.id, keeper(twins).id]);
+  }
+  return out;
+}

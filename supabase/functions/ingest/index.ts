@@ -16,7 +16,7 @@ import { sendAlerts } from "../_shared/push.ts";
 import { chunk, computeCommutes, enrichBuildings, scoreAndStore, serviceClient } from "../_shared/pipeline.ts";
 import { marketStatus, normalize, type ListingRow } from "../_shared/normalize.ts";
 import { maybeRecheck } from "../_shared/recheck.ts";
-import { findDupes } from "../_shared/dedupe.ts";
+import { planMerges, type Copy } from "../_shared/dedupe.ts";
 
 // Capped runs (Apify's free plan returns 50 per run) only fetch the newest listings,
 // so not appearing in one doesn't mean a listing is gone. Default to a long window;
@@ -110,10 +110,14 @@ Deno.serve(async (req) => {
   }
   if (refused.length && !touched.length) return json({ error: `save listings: ${refused[0].error}`, refused }, 500);
 
-  // a listing you added by hand that a scrape has now found: what you attached moves onto the scraped
-  // copy and yours goes (fails soft: worst case the two sit side by side until the next run)
-  const merged = await mergeAddedDupes(db).catch((e) => ({ merged: 0, keep: [] as string[], error: String(e) }));
+  // two copies of one flat (one you added by hand, or StreetEasy relisted it under a new number): what
+  // you attached moves onto the copy kept and the other goes (fails soft: worst case they sit side by
+  // side until the next run)
+  const merged = await mergeCopies(db).catch((e) => ({ merged: 0, keep: [] as string[], gone: [] as string[], error: String(e) }));
   const alreadyKnown = new Set(merged.keep);
+  // a copy merged away no longer exists: the steps below (buildings, scores, alerts) skip it
+  const mergedAway = new Set(merged.gone);
+  for (let i = touched.length - 1; i >= 0; i--) if (mergedAway.has(touched[i].id)) touched.splice(i, 1);
 
   // anything not seen recently has probably been rented
   const cutoff = new Date(Date.now() - OFF_MARKET_AFTER_HOURS * 3600e3).toISOString();
@@ -160,35 +164,27 @@ Deno.serve(async (req) => {
     buildings,
     commutes,
     recheck,
-    ...(merged.merged || "error" in merged ? { merged_added: merged } : {}),
+    ...(merged.merged || "error" in merged ? { merged_copies: { merged: merged.merged, ...("error" in merged ? { error: merged.error } : {}) } } : {}),
   };
   console.log("ingest", JSON.stringify(summary));
   return json(summary);
 });
 
-/**
- * Hand-added listings (source "manual") that match a scraped one (_shared/dedupe.ts) are merged into
- * it by rentals.merge_listing. A takeover you added is left alone: it's a different deal from the
- * landlord's own listing of the same flat.
- */
-async function mergeAddedDupes(db: ReturnType<typeof serviceClient>) {
-  const { data: added, error } = await db.from("listings")
-    .select("id, source_id, url, address, unit, takeover:raw->takeover").eq("source", "manual");
-  if (error) throw new Error(`hand-added listings: ${error.message}`);
-  const candidates = (added ?? []).filter((a) => a.takeover !== true);
-  if (!candidates.length) return { merged: 0, keep: [] as string[] };
-  const scraped: { id: string; source_id: string; url: string | null; address: string | null; unit: string | null }[] = [];
+/** Finds every pair of copies of one flat (_shared/dedupe.ts planMerges) and merges them with rentals.merge_listing. */
+async function mergeCopies(db: ReturnType<typeof serviceClient>) {
+  const copies: Copy[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error: e } = await db.from("listings").select("id, source_id, url, address, unit")
-      .neq("source", "manual").eq("status", "active").range(from, from + 999);
-    if (e) throw new Error(`scraped listings: ${e.message}`);
-    scraped.push(...data);
+    const { data, error } = await db.from("listings")
+      .select("id, source, source_id, url, address, unit, status, last_seen_at, takeover:raw->takeover")
+      .order("id").range(from, from + 999);
+    if (error) throw new Error(`listings: ${error.message}`);
+    copies.push(...(data as Copy[]));
     if (data.length < 1000) break;
   }
-  const pairs = findDupes(candidates, scraped);
+  const pairs = planMerges(copies);
   for (const [dupe, keep] of pairs) {
-    const { error: e } = await db.rpc("merge_listing", { dupe, keep });
-    if (e) throw new Error(`merge ${dupe}: ${e.message}`);
+    const { error } = await db.rpc("merge_listing", { dupe, keep });
+    if (error) throw new Error(`merge ${dupe}: ${error.message}`);
   }
-  return { merged: pairs.length, keep: pairs.map(([, keep]) => keep) };
+  return { merged: pairs.length, keep: [...new Set(pairs.map(([, keep]) => keep))], gone: pairs.map(([dupe]) => dupe) };
 }
