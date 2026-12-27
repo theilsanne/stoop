@@ -1,5 +1,5 @@
 import { icon } from "../icons.ts";
-import { ratingRank } from "../stages.ts";
+import { ratedIn, ratingRank } from "../stages.ts";
 import { cardPhotos } from "./photos.ts";
 import { cardStamp, waitingDot } from "./stamps.ts";
 import {
@@ -31,7 +31,12 @@ function badges(row: FeedRow) {
   if (isNewSinceVisit(row)) b.push('<span class="badge" data-tone="accent">New</span>');
   if (row.no_fee) b.push('<span class="badge">No fee</span>');
   if (row.free_months) b.push(`<span class="badge">${row.free_months} mo free</span>`);
-  if (verdictOf(row.id, myId()) === "yes" && verdictOf(row.id, partnerId()) === "yes") b.push('<span class="badge" data-tone="good">Both yes</span>');
+  const both = verdictOf(row.id, myId()) === "yes" && verdictOf(row.id, partnerId()) === "yes";
+  // in Passing on your ratings alone: say so, and why it wouldn't otherwise be
+  const lifted = ratedInOnly(row);
+  const why = lifted ? ` tip" tabindex="0" data-tip="In Passing because of your ratings.&#10;It misses: ${esc(viewOf(row).failed.join(", ") || "a criterion")}` : "";
+  if (both) b.push(`<span class="badge${why}" data-tone="good">Both yes</span>`);
+  else if (lifted) b.push(`<span class="badge${why}" data-tone="good">Yes + Maybe</span>`);
   if ((row.hpd_class_c_open ?? 0) > 0 || (row.hpd_open_violations ?? 0) >= 10 || (row.complaints_311_12mo ?? 0) >= 25)
     b.push('<span class="badge" data-tone="bad" title="See Building on the listing">Building issues</span>');
   const me = personScore(row, "me"), them = personScore(row, "partner");
@@ -132,12 +137,18 @@ export function sortRows<T extends { row: FeedRow; v: View }>(rows: T[]): T[] {
   return rows.slice().sort(by[S.sort]);
 }
 
+/** Misses your criteria, but your ratings put it in Passing (stages.ts ratedIn). */
+export const ratedInOnly = (row: FeedRow, v = viewOf(row)) =>
+  !v.passes && ratedIn(verdictOf(row.id, myId()), verdictOf(row.id, partnerId()));
+
 export function groups() {
   const all = S.feed.map((row) => ({ row, v: viewOf(row) }));
+  const up = (x: { row: FeedRow; v: View }) => ratedInOnly(x.row, x.v);
   return {
-    passing: all.filter((x) => x.v.passes),
-    near: all.filter((x) => !x.v.passes && x.v.near),
-    other: all.filter((x) => !x.v.passes && !x.v.near),
+    // passes your criteria, or your ratings lifted it in; a lifted one leaves Near misses / Filtered out
+    passing: all.filter((x) => x.v.passes || up(x)),
+    near: all.filter((x) => !x.v.passes && x.v.near && !up(x)),
+    other: all.filter((x) => !x.v.passes && !x.v.near && !up(x)),
     // either of you stamped it; a stamp never changes which group a listing is in
     stamped: all.filter((x) => S.stamps.some((s) => s.listing_id === x.row.id)),
     // ones you liked that have been rented since: kept here so they don't just disappear

@@ -11,6 +11,7 @@ import {
   S, draftDirty, initState, myCriteria, myId, persistDraft, ratingOf, resetDraft,
   restoreDraft, columnFor, stampedBy, stampsOf, verdictOf,
   type Filter, type Lens, type LoadStep, type Liked, type Tab, draftChanges, findRow, setLevel,
+  viewOf,
 } from "./state.ts";
 import { squareAvatar } from "./avatar.ts";
 import type { Criterion, FeedRow, Place, Profile, Rating, Stage, Stamp, Verdict } from "./types.ts";
@@ -19,7 +20,7 @@ import type { Level } from "./criteria-edit.ts";
 import { changeLog, refreshBars, renderCriteria, resetLive } from "./views/criteria.ts";
 import { editOf, emptyAdd, formSigns, readIntoForm, renderAdd, toggleTick, toListing, type AddFields } from "./views/add.ts";
 import { history, renderSheet, routes } from "./views/detail.ts";
-import { parseSort, renderFeed } from "./views/feed.ts";
+import { parseSort, ratedInOnly, renderFeed } from "./views/feed.ts";
 import { initDrag } from "./drag.ts";
 import { inkDefs, inkOf, myFace, seal, waitingDot } from "./views/stamps.ts";
 import { mountStamp } from "./stamp3d.ts";
@@ -78,7 +79,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const TABS: [Tab, string][] = [["feed", "Feed"], ["pipeline", "Pipeline"], ["criteria", "Criteria"]];
 
 function tabCount(t: Tab) {
-  if (t === "feed") return S.feed.filter((r) => (S.lens === "both" ? r.passes : r.per_person?.[S.lens === "me" ? myId() : (S.profiles.find((p) => p.id !== myId())?.id ?? "")]?.passes)).length;
+  if (t === "feed") return S.feed.filter((r) => (S.lens === "both" ? r.passes : r.per_person?.[S.lens === "me" ? myId() : (S.profiles.find((p) => p.id !== myId())?.id ?? "")]?.passes) || ratedInOnly(r)).length;
   if (t === "pipeline") return S.feed.filter((r) => { const c = columnFor(r); return c !== null && c !== "passed"; }).length;
   if (t === "criteria") return S.draft.filter((c) => c.active).length;
   return "";
@@ -638,8 +639,19 @@ async function rate(id: string, v: Verdict) {
   const current = verdictOf(id, myId());
   const next = current === v ? null : v;
   const note = ratingOf(id, myId())?.note ?? null;
+  const row = findRow(id);
+  const liftedBefore = row ? ratedInOnly(row) : false;
   putRating(id, { verdict: next });
   remember(() => putRating(id, { verdict: next }));
+  // ratings can move a listing into Passing or back out: say so, so it doesn't just vanish from the tab
+  const liftedNow = row ? ratedInOnly(row) : false;
+  if (row && liftedNow !== liftedBefore && S.tab === "feed") {
+    const to: Filter = liftedNow ? "passing" : viewOf(row).near ? "near" : "other";
+    const name = { passing: "Passing", near: "Near misses", other: "Filtered out" }[to as "passing" | "near" | "other"];
+    toast(liftedNow ? "Your ratings moved it into Passing" : `Back to ${name}`, {
+      action: S.filter === to ? undefined : { label: "Show me", run: () => { S.filter = to; S.shown = 40; render(); void openSheet(id); } },
+    });
+  }
   // on the map, just that pin and its card change, so the map doesn't redraw under you
   closeFan();
   if (!(S.tab === "feed" && S.feedView === "map" && !S.openId && refreshPin(id))) render();

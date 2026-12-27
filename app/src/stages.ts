@@ -37,3 +37,11 @@ export function ratingRank(a: Verdict | null, b: Verdict | null): number {
   if (!a && !b) return 3;
   return a === "no" && b === "no" ? 5 : 4;
 }
+
+/**
+ * Ratings strong enough to put a listing in Passing even when it misses one of your criteria:
+ * a Yes from one of you, and a Yes or a Maybe from the other.
+ */
+export function ratedIn(a: Verdict | null, b: Verdict | null): boolean {
+  return (a === "yes" && (b === "yes" || b === "maybe")) || (b === "yes" && a === "maybe");
+}
