@@ -337,7 +337,7 @@ button.who{border:1px solid var(--line);background:var(--surface);border-radius:
   .sort-pick{display:inline-flex;position:relative;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;
     border:1px solid var(--line);background:var(--surface);color:var(--ink);flex:none}
   .sort-pick > svg{display:block;pointer-events:none}
-  .sort-pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .toolbar .sort-pick select.sm{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}
 }
 button.score{cursor:pointer;font:inherit;font-family:var(--mono);font-weight:600;font-size:18px;padding:0}
 button.score:hover{transform:scale(1.05)}
