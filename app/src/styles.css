@@ -343,7 +343,6 @@ button.score:hover{transform:scale(1.05)}
 .toast{display:flex;align-items:center;gap:12px;justify-content:space-between}
 .toast-act{border:0;background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:6px 12px;font-weight:700;flex:none;cursor:pointer}
 .mapwrap{position:relative;isolation:isolate;z-index:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:8px}
-.mapbar{margin-bottom:8px}
 
 .mapstage{position:relative}
 .map{height:min(70vh,640px);min-height:360px;width:100%;background:var(--surface-2)}

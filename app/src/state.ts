@@ -15,7 +15,6 @@ export type LoadStep = "signin" | "listings" | "ratings" | "criteria";
 
 export type Filter = "passing" | "near" | "other" | "stamped" | "gone";
 export type Sort = "score" | "newest" | "rent" | "rated";
-export type Liked = "all" | "me" | "partner" | "both"; // map: whose thumbs-up a listing needs
 
 export interface State {
   api: Api;
@@ -35,7 +34,6 @@ export interface State {
   filter: Filter;
   sort: Sort;
   feedView: "list" | "map";
-  mapLiked: Liked;         // the map shows every listing, or only those with a thumbs-up from you, your partner or both
   whyOpen: Set<string>;    // feed cards with their score explanation expanded
   shown: number;           // feed cards rendered so far
   openId: string | null;   // listing detail sheet
@@ -73,7 +71,7 @@ export function initState(api: Api) {
     api, me: null, profiles: [], feed: [], gone: [], ratings: [], stamps: [], relists: [], criteria: [], places: [], draft: [],
     tab: savedTab(), lens: "both",
     filter: "passing", sort: store<Sort>("sort", "score"), feedView: store<"list" | "map">("feedView", "list"),
-    mapLiked: store<Liked>("mapLiked", "all"), whyOpen: new Set(), shown: 40,
+    whyOpen: new Set(), shown: 40,
     openId: null, add: null, search: null, searchOpen: false, addOpen: false, removing: null, bdWho: "me", lastVisit: store<number>("lastVisit", 0),
     loading: true, progress: [], saving: false, busy: new Set(), error: null, sentLinkTo: null, alerts: "checking",
     critFilter: store<"all" | "picks" | "differ">("critFilter", "all"),
@@ -187,12 +185,6 @@ export const waitingForMe = () => S.feed.filter((r) => {
   const s = stampsOf(r.id);
   return waitingFor(r.stage, s.mine, s.theirs) === "me";
 });
-
-/** Whether a listing has the thumbs-up(s) the map's filter asks for. */
-export function likedBy(listingId: string, who: Liked) {
-  const me = verdictOf(listingId, myId()) === "yes", them = verdictOf(listingId, partnerId()) === "yes";
-  return who === "all" || (who === "me" ? me : who === "partner" ? them : me && them);
-}
 
 // ---------- scores ----------
 export interface View { score: number; passes: boolean; near: boolean; failed: string[]; scored: boolean }

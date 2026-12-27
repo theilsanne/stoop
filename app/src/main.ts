@@ -10,7 +10,7 @@ import { DemoApi } from "./demo.ts";
 import {
   S, draftDirty, initState, myCriteria, myId, persistDraft, ratingOf, resetDraft,
   restoreDraft, columnFor, stampedBy, stampsOf, verdictOf,
-  type Filter, type Lens, type LoadStep, type Liked, type Tab, draftChanges, findRow, setLevel,
+  type Filter, type Lens, type LoadStep, type Tab, draftChanges, findRow, setLevel,
   viewOf,
 } from "./state.ts";
 import { squareAvatar } from "./avatar.ts";
@@ -952,7 +952,6 @@ document.addEventListener("click", (e) => {
       case "filter": S.filter = v as Filter; S.shown = 40; break;
       case "more": S.shown += 40; break;
       case "feedview": S.feedView = v as "list" | "map"; save("feedView", v); break;
-      case "mapliked": S.mapLiked = v as Liked; save("mapLiked", v); break;
       case "maplist": showList.on = !showList.on; save("mapList", showList.on); break;
       case "mapfocus": focusOnMap(id); return;
       case "rate": rate(id, v as Verdict); return;

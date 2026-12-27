@@ -9,7 +9,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { icon } from "../icons.ts";
 import type { FeedRow } from "../types.ts";
-import { S, likedBy, myId, partnerId, partnerName, verdictOf, type Liked, type View } from "../state.ts";
+import { S, myId, partnerId, partnerName, verdictOf, type View } from "../state.ts";
 import { beds, esc, money, save, store, googleMapsUrl, LINE_COLORS } from "../util.ts";
 import { commuteLine, groups, sortRows, verdictButtons, verdictText } from "./feed.ts";
 import { ratingRank } from "../stages.ts";
@@ -112,19 +112,16 @@ function listItem({ row, v }: ReturnType<typeof located>[number]) {
 export function renderMapShell() {
   const all = groups()[S.filter];
   const here = located();
-  const shown = sortRows(here.filter((x) => likedBy(x.row.id, S.mapLiked)));
+  // every listing in this tab (the pins themselves show who said Yes)
+  const shown = sortRows(here);
   const missing = all.length - here.length;
-  const filtered = S.mapLiked !== "all";
-  const LIKED: [Liked, string][] = [["all", "All"], ["me", "You"], ["partner", partnerName()], ["both", "Both"]];
-  return `<div class="mapbar"><div class="seg" role="group" aria-label="Thumbs up">${LIKED.map(([k, t]) =>
-      `<button data-action="mapliked" data-v="${k}" aria-pressed="${S.mapLiked === k}">${k !== "all" ? icon("thumbs-up", { fill: true, size: 14 }) : ""}${esc(t)}<span class="n">${here.filter((x) => likedBy(x.row.id, k)).length}</span></button>`).join("")}</div></div>
-    <div class="mapwrap">
+  return `<div class="mapwrap">
       <div class="mapstage">
         <div id="map" class="map" role="region" aria-label="Map of listings"></div>
         <aside class="maplist" aria-label="Listings on the map">
           <button class="maplist-toggle" data-action="maplist" aria-expanded="${showList.on}">${showList.on ? "Hide list" : `Show list · ${shown.length}`}</button>
           ${showList.on ? `<ul>${shown.length ? shown.map(listItem).join("")
-            : `<li class="mi-empty">${filtered ? "No thumbs-up here yet." : "Nothing to show."}</li>`}</ul>` : ""}
+            : `<li class="mi-empty">Nothing to show.</li>`}</ul>` : ""}
         </aside>
       </div>
       <div class="maplegend">
@@ -135,7 +132,7 @@ export function renderMapShell() {
         <label class="switch"><input type="checkbox" role="switch" id="subway-toggle" data-change="subway" ${showSubway.on ? "checked" : ""}> Subway lines</label>
       </div>
     </div>
-    <p class="summary"><b>${shown.length}</b> on the map${filtered ? ` · ${here.length - shown.length} hidden by the thumbs-up filter` : ""}${missing ? ` · ${missing} without a location` : ""}</p>`;
+    <p class="summary"><b>${shown.length}</b> on the map${missing ? ` · ${missing} without a location` : ""}</p>`;
 }
 
 /** The listing whose rating button is opened out. */
@@ -262,7 +259,7 @@ export async function mountMap() {
   const subwayPane = map.createPane("subway");
   subwayPane.style.zIndex = "350"; // under the pins
 
-  const items = located().filter((x) => likedBy(x.row.id, S.mapLiked));
+  const items = located();
   const bounds: L.LatLngTuple[] = [];
   // keep a popup clear of the floating list when it pans into view
   const listW = innerWidth <= 620 ? 0 : document.querySelector<HTMLElement>(".maplist")?.offsetWidth ?? 0;
