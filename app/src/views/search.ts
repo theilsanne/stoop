@@ -6,12 +6,13 @@ import { matches, searchKey, searchable } from "../search.ts";
 import { S, viewOf, verdictOf, myId, partnerId, partnerName } from "../state.ts";
 import type { FeedRow } from "../types.ts";
 import { esc, money } from "../util.ts";
+import { ratedInOnly } from "./feed.ts";
 
 /** What it is in Stoop: where you'd find it. */
 function whereItIs(row: FeedRow) {
   if (row.status === "off_market") return `<span class="badge" data-tone="bad">Off market</span>`;
   const v = viewOf(row);
-  return v.passes ? `<span class="badge" data-tone="good">Passing</span>`
+  return v.passes || ratedInOnly(row, v) ? `<span class="badge" data-tone="good">Passing</span>`
     : v.near ? `<span class="badge" data-tone="warn">Near miss</span>`
     : `<span class="badge">Filtered out</span>`;
 }
