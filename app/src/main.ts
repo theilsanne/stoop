@@ -612,7 +612,7 @@ async function saveAdded() {
   const stillHere = S.addOpen && S.add === a;
   if (S.add === a) S.add = null;
   history.delete(id); routes.delete(id);
-  try { await api.rescore(); } catch (e) { showError(e); } // saved either way; it just has no score yet
+  try { await rescoreQueued(); } catch (e) { showError(e); } // saved either way; it just has no score yet
   try { S.feed = await api.feed(); } catch (e) { S.addOpen = false; showError(e); return; }
   toast(a.id ? "Saved" : "Added");
   if (stillHere && findRow(id)) { void openSheet(id); topOfSheet(); } else render();
@@ -760,7 +760,7 @@ async function saveCriteria() {
   render();
   try {
     await api.saveMyCriteria(S.draft, myCriteria());
-    const r = await api.rescore();
+    const r = await rescoreQueued();
     const [criteria, feed] = await Promise.all([api.criteria(), api.feed()]);
     Object.assign(S, { criteria, feed });
     resetDraft();
@@ -772,11 +772,19 @@ async function saveCriteria() {
   render();
 }
 
+/** Rescores run one at a time: a second save waits for the first instead of racing it on the same rows. */
+let rescoring: Promise<unknown> = Promise.resolve();
+function rescoreQueued() {
+  const run = rescoring.catch(() => {}).then(() => api.rescore());
+  rescoring = run;
+  return run;
+}
+
 async function rescoreAll() {
   S.busy.add("rescore");
   render();
   try {
-    const r = await api.rescore();
+    const r = await rescoreQueued();
     S.feed = await api.feed();
     toast(`${r.rescored} listings re-scored.`);
   } catch (e) { S.error = e instanceof Error ? e.message : String(e); }
@@ -834,7 +842,7 @@ function markWriteIn(criterionId: string, met: boolean | null) {
     clearTimeout(markTimer);
     markTimer = window.setTimeout(async () => {
       const since = editSeq;
-      try { await api.rescore(); S.feed = await api.feed(); replayEdits(since); render(); } catch (e) { showError(e); }
+      try { await rescoreQueued(); S.feed = await api.feed(); replayEdits(since); render(); } catch (e) { showError(e); }
     }, 800);
   }, showError);
 }

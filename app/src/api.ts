@@ -120,7 +120,10 @@ async function failFn(what: string, data: unknown, error: { message: string; con
   let msg = error.message;
   const res = error.context as Response | undefined;
   if (res && typeof res.json === "function") {
-    try { msg = (await res.clone().json()).error ?? msg; } catch { /* not JSON */ }
+    // our functions answer {error}; Supabase's own limits (546 out of memory/CPU, 504 timeout) answer {message} or text
+    try { const j = await res.clone().json(); msg = j.error ?? j.message ?? msg; }
+    catch { try { msg = (await res.clone().text()).trim().slice(0, 200) || msg; } catch { /* no body */ } }
+    if (res.status && !/^\d{3}\b/.test(msg)) msg = `${msg} (${res.status})`;
   }
   throw new Error(`${what}: ${msg}`);
 }
@@ -379,7 +382,7 @@ export class SupabaseApi implements Api {
 
   async rescore() {
     const { data, error } = await this.sb.functions.invoke("rescore", { method: "POST" });
-    fail("Re-scoring listings", error);
+    await failFn("Re-scoring listings", data, error);
     return data as { rescored: number; passing: number };
   }
 
@@ -411,13 +414,13 @@ export class SupabaseApi implements Api {
 
   async commute(redo = false) {
     const { data, error } = await this.sb.functions.invoke("commute", { body: { redo } });
-    fail("Working out commute times", error);
+    await failFn("Working out commute times", data, error);
     return data as CommuteResult;
   }
 
   async enrich(retryUnmatched = false) {
     const { data, error } = await this.sb.functions.invoke("enrich", { body: { retry: retryUnmatched } });
-    fail("Looking up building records", error);
+    await failFn("Looking up building records", data, error);
     return data as EnrichResult;
   }
 

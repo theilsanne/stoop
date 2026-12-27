@@ -7,6 +7,7 @@ import {
   groupByOwner, scoreListing,
 } from "./scoring.ts";
 import { normalize } from "./normalize.ts";
+import { changedScores, type ScoreRow } from "./scorediff.ts";
 import { type Fetch, lookupBbl, lookupBuilding } from "./buildings.ts";
 import { type SubwayGraph, subwayCommute } from "./subway.ts";
 import graphJson from "./subway-graph.json" with { type: "json" };
@@ -267,7 +268,16 @@ export async function scoreAndStore(db: DB, ids: string[] | null) {
     };
   });
 
-  for (const part of chunk(rows, 500)) {
+  // Write only the scores that changed, in small batches. A whole rewrite of 1,000+ rows at once ran past
+  // Postgres's statement time limit when two rescores overlapped (both of you saving criteria, say).
+  const saved: ScoreRow[] = [];
+  for (const part of chunk(rows.map((r) => r.listing_id as string))) {
+    saved.push(...check(
+      await db.from("scores").select("listing_id, score, passes, near_miss, failed, per_person").in("listing_id", part),
+      "load saved scores",
+    ) as ScoreRow[]);
+  }
+  for (const part of chunk(changedScores(rows as unknown as (ScoreRow & { computed_at: string })[], saved), 100)) {
     check(await db.from("scores").upsert(part, { onConflict: "listing_id" }), "save scores");
   }
   return results;
