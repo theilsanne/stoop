@@ -92,6 +92,13 @@ export interface Profile {
 }
 
 /** "I really like this one": one per person per listing. */
+/** A flat StreetEasy relisted under a new listing number: when, and the rent it was listed at before. */
+export interface Relist {
+  listing_id: string;
+  relisted_at: string;
+  from_price: number | null;
+}
+
 export interface Stamp {
   listing_id: string;
   user_id: string;

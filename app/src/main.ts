@@ -450,6 +450,8 @@ async function load() {
   // listings in two parts, fetched side by side: the ones you'll look at first (passing, near misses,
   // anything in the pipeline), then the rest, which is mostly Filtered out
   const restP = api.feed("rest");
+  // relists are a nice-to-have: if they can't load (say the table isn't set up yet), nothing else waits
+  const relistsP = api.relists().catch(() => S.relists);
   restP.catch(() => {}); // handled below; this just stops an early failure being reported as unhandled
   try {
     const [first, [ratings, stamps], [profiles, criteria, places]] = await Promise.all([
@@ -473,7 +475,7 @@ async function load() {
       ...ratings.filter((r) => r.verdict === "yes").map((r) => r.listing_id)])]).catch(() => S.gone);
     const seen = new Set(first.map((r) => r.id));
     const feed = [...first, ...rest.filter((r) => !seen.has(r.id))];
-    Object.assign(S, { profiles, feed, ratings, stamps, criteria, places, gone });
+    Object.assign(S, { profiles, feed, ratings, stamps, criteria, places, gone, relists: await relistsP });
     replayEdits(since);
     if (!wantDemo) void writeSnapshot(me, { at: Date.now(), profiles, feed, gone, ratings, stamps, criteria, places });
     S.error = null;

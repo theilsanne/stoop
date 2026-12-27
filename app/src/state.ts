@@ -2,7 +2,7 @@ import type { AlertState } from "./push.ts";
 import type { AddState } from "./views/add.ts";
 import type { ScorableListing } from "../../supabase/functions/_shared/scoring.ts";
 import type { Api } from "./api.ts";
-import type { Criterion, FeedRow, Me, PersonScore, Place, Profile, Rating, Stamp, Verdict } from "./types.ts";
+import type { Criterion, FeedRow, Me, PersonScore, Place, Profile, Rating, Relist, Stamp, Verdict } from "./types.ts";
 import { CATALOG, type FieldDef } from "./catalog.ts";
 import { IMPORTANT_WEIGHT, type Level, withLevel } from "./criteria-edit.ts";
 import { clone, save, store } from "./util.ts";
@@ -26,6 +26,7 @@ export interface State {
   gone: FeedRow[];
   ratings: Rating[];
   stamps: Stamp[];         // "I really like this one", both people's
+  relists: Relist[];       // flats StreetEasy relisted lately (shown with a "Relisted" tag for a week)
   criteria: Criterion[];   // both people's saved lists
   places: Place[];         // commute destinations, both people's
   draft: Criterion[];      // my list as being edited
@@ -69,7 +70,7 @@ function savedTab(): Tab {
 
 export function initState(api: Api) {
   Object.assign(S, {
-    api, me: null, profiles: [], feed: [], gone: [], ratings: [], stamps: [], criteria: [], places: [], draft: [],
+    api, me: null, profiles: [], feed: [], gone: [], ratings: [], stamps: [], relists: [], criteria: [], places: [], draft: [],
     tab: savedTab(), lens: "both",
     filter: "passing", sort: store<Sort>("sort", "score"), feedView: store<"list" | "map">("feedView", "list"),
     mapLiked: store<Liked>("mapLiked", "all"), whyOpen: new Set(), shown: 40,
@@ -304,3 +305,7 @@ export const likedIds = () => [...new Set([
   ...S.ratings.filter((r) => r.verdict === "yes").map((r) => r.listing_id),
 ])];
 
+
+/** Relisted within the last week: the listing gets a "Relisted" tag. */
+export const RELIST_DAYS = 7;
+export const relistOf = (id: string) => S.relists.find((r) => r.listing_id === id && Date.now() - Date.parse(r.relisted_at) < RELIST_DAYS * 864e5);

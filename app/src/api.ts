@@ -4,7 +4,7 @@
 import { matches, searchable, type SearchKey } from "./search.ts";
 import { createClient } from "@supabase/supabase-js";
 import type {
-  CommuteResult, CriteriaChange, Criterion, EnrichResult, FeedRow, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Stamp, Verdict,
+  CommuteResult, CriteriaChange, Criterion, EnrichResult, FeedRow, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Relist, Stamp, Verdict,
 } from "./types.ts";
 
 export interface TestResult { phones: number; sent: number; failed: number; removed: number; errors: string[] }
@@ -27,6 +27,8 @@ export interface Api {
   feed(part?: "first" | "rest"): Promise<FeedRow[]>;
   /** Of these listings, the ones that have gone off the market. */
   offMarket(ids: string[]): Promise<FeedRow[]>;
+  /** Flats StreetEasy relisted under a new number (the merge in ingest notes them). */
+  relists(): Promise<Relist[]>;
   /** Off-market listings matching a search (search.ts). Listings still for rent are searched on the phone. */
   findListings(k: SearchKey): Promise<FeedRow[]>;
   /** Save a listing you added by hand, or changes to one (id). Returns its id. It's scored by the next rescore(). */
@@ -289,6 +291,13 @@ export class SupabaseApi implements Api {
       { onConflict: "listing_id,user_id" },
     );
     fail("Saving your rating", error);
+  }
+
+  async relists() {
+    const since = new Date(Date.now() - 14 * 864e5).toISOString();
+    const { data, error } = await this.sb.from("relists").select("listing_id,relisted_at,from_price").gte("relisted_at", since);
+    fail("Loading relists", error);
+    return data as Relist[];
   }
 
   async stamps() {

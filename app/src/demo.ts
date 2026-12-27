@@ -7,7 +7,7 @@ import { groupByOwner, scoreListing } from "../../supabase/functions/_shared/sco
 import type { Api } from "./api.ts";
 import { isNewId } from "./api.ts";
 import type {
-  CriteriaChange, Criterion, FeedRow, Listing, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Stamp, Verdict,
+  CriteriaChange, Criterion, FeedRow, Listing, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Relist, Stamp, Verdict,
 } from "./types.ts";
 
 const YOU = "demo-you", PARTNER = "demo-partner";
@@ -224,6 +224,11 @@ export class DemoApi implements Api {
     else this.ratingRows.push({ listing_id: listingId, user_id: YOU, verdict, note });
   }
   async stamps() { return this.stampRows.map((s) => ({ ...s })); }
+  /** One sample relist, two days ago, a little cheaper than before. */
+  async relists(): Promise<Relist[]> {
+    const row = (await this.everything()).find((r) => r.id === "d3");
+    return row ? [{ listing_id: "d3", relisted_at: new Date(Date.now() - 2 * 864e5).toISOString(), from_price: (row.price ?? 0) + 150 }] : [];
+  }
   async setStamp(listingId: string, stamped: boolean) {
     this.stampRows = this.stampRows.filter((s) => !(s.listing_id === listingId && s.user_id === YOU));
     if (stamped) this.stampRows.push({ listing_id: listingId, user_id: YOU, stamped_at: new Date().toISOString() });

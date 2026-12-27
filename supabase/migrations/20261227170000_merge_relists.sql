@@ -4,7 +4,21 @@
 --    functions/_shared/dedupe.ts planMerges)
 --  * the copy kept takes the earliest "first seen" date of the two, so a flat you've known for weeks
 --    isn't shown as New just because it was relisted or a scrape caught up with it
--- Everything else as before. Safe to run more than once.
+--  * when the copy merged away was an older StreetEasy listing (a relist, not one you added), it
+--    notes the relist in rentals.relists, with the old rent, so the app can point it out
+-- Your ratings, notes, stamps, stage and ticks always move onto the copy kept, as before.
+-- Safe to run more than once.
+
+create table if not exists rentals.relists (
+  listing_id   uuid primary key references rentals.listings on delete cascade,
+  relisted_at  timestamptz not null default now(),
+  from_price   int
+);
+alter table rentals.relists enable row level security;
+grant select on rentals.relists to authenticated;
+grant all on rentals.relists to service_role;
+drop policy if exists relists_read on rentals.relists;
+create policy relists_read on rentals.relists for select to authenticated using (true);
 
 create or replace function rentals.merge_listing(dupe uuid, keep uuid) returns void
 language plpgsql security definer set search_path = rentals, public as $$
@@ -36,6 +50,11 @@ begin
 
   update rentals.listings k set first_seen_at = least(k.first_seen_at, d.first_seen_at)
     from rentals.listings d where k.id = keep and d.id = dupe;
+
+  -- a relist (the old copy came from StreetEasy too): note it, with the rent it was listed at before
+  insert into rentals.relists (listing_id, relisted_at, from_price)
+    select keep, now(), d.price from rentals.listings d where d.id = dupe and d.source <> 'manual'
+  on conflict (listing_id) do update set relisted_at = now(), from_price = excluded.from_price;
 
   delete from rentals.listings where id = dupe;
 end $$;

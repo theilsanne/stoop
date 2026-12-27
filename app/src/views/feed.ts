@@ -5,6 +5,7 @@ import { cardStamp, waitingDot } from "./stamps.ts";
 import {
   S, isNewSinceVisit, placeName, myId, partnerId, partnerName, personScore, verdictOf, viewOf,
   type Filter, type Lens, type Sort, type View,
+  relistOf,
 } from "../state.ts";
 import type { FeedRow, PersonScore, Verdict } from "../types.ts";
 import { ago, beds, esc, fmtDate, money } from "../util.ts";
@@ -29,6 +30,14 @@ function badges(row: FeedRow) {
   if (row.status === "off_market") b.push(`<span class="badge" data-tone="bad" title="StreetEasy says it's rented or no longer available">Off market</span>`);
   if (row.takeover) b.push('<span class="badge">Takeover</span>');
   if (isNewSinceVisit(row)) b.push('<span class="badge" data-tone="accent">New</span>');
+  // relisted in the last week (a new StreetEasy listing of a flat Stoop already had): worth a fresh look
+  const relist = relistOf(row.id);
+  if (relist) {
+    const when = new Date(relist.relisted_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const now = row.price ?? row.net_effective_rent;
+    const rent = relist.from_price && now && relist.from_price !== now ? `&#10;Was ${money(relist.from_price)}, now ${money(now)}` : "";
+    b.push(`<span class="badge tip" data-tone="accent" tabindex="0" data-tip="Relisted ${when}${rent}">Relisted</span>`);
+  }
   if (row.no_fee) b.push('<span class="badge">No fee</span>');
   if (row.free_months) b.push(`<span class="badge">${row.free_months} mo free</span>`);
   const both = verdictOf(row.id, myId()) === "yes" && verdictOf(row.id, partnerId()) === "yes";
@@ -161,10 +170,16 @@ export function renderFeed() {
   const list = sortRows(g[S.filter]);
 
   const newCount = S.feed.filter(isNewSinceVisit).length;
+  // flats relisted since your last visit (they keep their first-seen date, so they aren't "new")
+  const relistedCount = S.relists.filter((x) => S.lastVisit > 0 && Date.parse(x.relisted_at) > S.lastVisit && S.feed.some((r) => r.id === x.listing_id)).length;
   // where the new ones went, for the tooltip on "N new since your last visit"
   const newWhere = ([["passing", "Passing"], ["near", "Near misses"], ["other", "Filtered out"]] as const)
     .map(([k, t]) => [t, g[k].filter((x) => isNewSinceVisit(x.row)).length] as const)
-    .filter(([, n]) => n > 0).map(([t, n]) => `${t}: ${n}`).join("&#10;");
+    .filter(([, n]) => n > 0).map(([t, n]) => `${t}: ${n}`)
+    .concat(relistedCount ? [`Relisted: ${relistedCount}`] : [])
+    .join("&#10;");
+  const newSays = newCount ? `${newCount} new since your last visit` : `${relistedCount} relisted since your last visit`;
+  const newSaysHtml = newCount ? `<b>${newCount}</b> new since your last visit` : `<b>${relistedCount}</b> relisted since your last visit`;
   const lastPull = S.feed.reduce((m, r) => (r.source !== "manual" && r.last_seen_at > m ? r.last_seen_at : m), "");
   // one dropdown for order and whose scores: "score:me" = sorted by score, scored for you only
   const sortOptions: [string, string][] = [
@@ -195,7 +210,7 @@ export function renderFeed() {
           `<button data-action="feedview" data-v="${k}" aria-pressed="${S.feedView === k}">${k === "list" ? "List" : "Map"}</button>`).join("")}</div>
       </div>
     </div>
-    ${S.feedView === "map" ? renderMapShell() : `<p class="summary"><b>${S.feed.length}</b> listings${newCount ? ` · <span class="tip tip-text" tabindex="0" data-tip="${newWhere}" aria-label="${newCount} new since your last visit. ${newWhere.replaceAll("&#10;", ", ")}"><b>${newCount}</b> new since your last visit</span>` : ""}${lastPull ? ` · last pulled ${ago(lastPull)}` : ""}</p>
+    ${S.feedView === "map" ? renderMapShell() : `<p class="summary"><b>${S.feed.length}</b> listings${newCount || relistedCount ? ` · <span class="tip tip-text" tabindex="0" data-tip="${newWhere}" aria-label="${newSays}. ${newWhere.replaceAll("&#10;", ", ")}">${newSaysHtml}</span>` : ""}${lastPull ? ` · last pulled ${ago(lastPull)}` : ""}</p>
     ${list.length ? `<div class="grid">${list.slice(0, S.shown).map((x) => card(x.row, x.v)).join("")}</div>
       ${list.length > S.shown ? `<div class="more"><button class="btn" data-action="more">Show ${Math.min(40, list.length - S.shown)} more of ${list.length - S.shown}</button></div>` : ""}`
       : `<div class="empty">${empties[S.filter]}</div>`}`}`;

@@ -939,7 +939,7 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
    line). It shows below on hover, tap or keyboard focus. .tip-left shows it to the left instead;
    .tip-slow waits 2s on hover. One look everywhere: a small dark label. */
 .tip{position:relative}
-.tip::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:20;padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--surface);font:600 12px/1.5 var(--body);white-space:pre;opacity:0;pointer-events:none;transition:opacity .15s 0s}
+.tip::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:20;padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--surface);font:600 12px/1.5 var(--body);text-transform:none;letter-spacing:normal;white-space:pre;opacity:0;pointer-events:none;transition:opacity .15s 0s}
 .tip:hover::after,.tip:focus-visible::after{opacity:1;transition-delay:.25s}
 .tip.tip-left::after{left:auto;top:50%;right:calc(100% + 6px);transform:translateY(-50%)}
 .tip.tip-slow:hover::after{transition-delay:2s}
