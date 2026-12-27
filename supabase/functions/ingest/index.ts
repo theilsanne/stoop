@@ -16,6 +16,7 @@ import { sendAlerts } from "../_shared/push.ts";
 import { chunk, computeCommutes, enrichBuildings, scoreAndStore, serviceClient } from "../_shared/pipeline.ts";
 import { marketStatus, normalize, type ListingRow } from "../_shared/normalize.ts";
 import { maybeRecheck } from "../_shared/recheck.ts";
+import { findDupes } from "../_shared/dedupe.ts";
 
 // Capped runs (Apify's free plan returns 50 per run) only fetch the newest listings,
 // so not appearing in one doesn't mean a listing is gone. Default to a long window;
@@ -109,6 +110,11 @@ Deno.serve(async (req) => {
   }
   if (refused.length && !touched.length) return json({ error: `save listings: ${refused[0].error}`, refused }, 500);
 
+  // a listing you added by hand that a scrape has now found: what you attached moves onto the scraped
+  // copy and yours goes (fails soft: worst case the two sit side by side until the next run)
+  const merged = await mergeAddedDupes(db).catch((e) => ({ merged: 0, keep: [] as string[], error: String(e) }));
+  const alreadyKnown = new Set(merged.keep);
+
   // anything not seen recently has probably been rented
   const cutoff = new Date(Date.now() - OFF_MARKET_AFTER_HOURS * 3600e3).toISOString();
   const { count: wentOff, error: sweepErr } = await db.from("listings")
@@ -128,7 +134,7 @@ Deno.serve(async (req) => {
   const scores = await scoreAndStore(db, touched.map((t) => t.id));
 
   // alerts to your phones (fails soft: listings are saved either way). Only for listings still for rent.
-  const live = touched.filter((t) => t.status === "active");
+  const live = touched.filter((t) => t.status === "active" && !alreadyKnown.has(t.id)); // no "new" alert for one you added yourselves
   const newIds = live.filter((t) => !before.has(t.source_id)).map((t) => t.id);
   const drops = live.flatMap((t) => {
     const old = before.get(t.source_id)?.price;
@@ -154,7 +160,35 @@ Deno.serve(async (req) => {
     buildings,
     commutes,
     recheck,
+    ...(merged.merged || "error" in merged ? { merged_added: merged } : {}),
   };
   console.log("ingest", JSON.stringify(summary));
   return json(summary);
 });
+
+/**
+ * Hand-added listings (source "manual") that match a scraped one (_shared/dedupe.ts) are merged into
+ * it by rentals.merge_listing. A takeover you added is left alone: it's a different deal from the
+ * landlord's own listing of the same flat.
+ */
+async function mergeAddedDupes(db: ReturnType<typeof serviceClient>) {
+  const { data: added, error } = await db.from("listings")
+    .select("id, source_id, url, address, unit, takeover:raw->takeover").eq("source", "manual");
+  if (error) throw new Error(`hand-added listings: ${error.message}`);
+  const candidates = (added ?? []).filter((a) => a.takeover !== true);
+  if (!candidates.length) return { merged: 0, keep: [] as string[] };
+  const scraped: { id: string; source_id: string; url: string | null; address: string | null; unit: string | null }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error: e } = await db.from("listings").select("id, source_id, url, address, unit")
+      .neq("source", "manual").eq("status", "active").range(from, from + 999);
+    if (e) throw new Error(`scraped listings: ${e.message}`);
+    scraped.push(...data);
+    if (data.length < 1000) break;
+  }
+  const pairs = findDupes(candidates, scraped);
+  for (const [dupe, keep] of pairs) {
+    const { error: e } = await db.rpc("merge_listing", { dupe, keep });
+    if (e) throw new Error(`merge ${dupe}: ${e.message}`);
+  }
+  return { merged: pairs.length, keep: pairs.map(([, keep]) => keep) };
+}

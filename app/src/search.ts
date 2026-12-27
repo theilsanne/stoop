@@ -2,6 +2,11 @@
 // an address ("1060 pacific 305"). Pure, so it's tested on its own. Listings still for rent are all on
 // the phone already; off-market ones are asked for from the database (api.findListings) with the same key.
 
+
+// the address tidying is shared with the duplicate check (supabase/functions/_shared/dedupe.ts)
+import { tidy } from "../../supabase/functions/_shared/dedupe.ts";
+export { tidy };
+
 export interface SearchKey {
   /** a StreetEasy link's path, e.g. "/building/tensixty-pacific/305", lower case */
   path: string | null;
@@ -9,20 +14,6 @@ export interface SearchKey {
   id: string | null;
   /** the words typed, tidied the way addresses are (see tidy) */
   words: string[];
-}
-
-const SHORT: [RegExp, string][] = [
-  [/\bstreet\b/g, "st"], [/\bavenue\b/g, "ave"], [/\bav\b/g, "ave"], [/\bplace\b/g, "pl"], [/\broad\b/g, "rd"],
-  [/\bboulevard\b/g, "blvd"], [/\bparkway\b/g, "pkwy"], [/\bterrace\b/g, "ter"], [/\bcourt\b/g, "ct"],
-  [/\beast\b/g, "e"], [/\bwest\b/g, "w"], [/\bnorth\b/g, "n"], [/\bsouth\b/g, "s"],
-  [/\b(\d+)(st|nd|rd|th)\b/g, "$1"], // 5th ave = 5 ave
-];
-
-/** Lower case, no punctuation (so "#3A" is "3a"), and the usual street words shortened. */
-export function tidy(s: string) {
-  let t = s.toLowerCase().replace(/[#.,/()'’-]/g, " ");
-  for (const [re, to] of SHORT) t = t.replace(re, to);
-  return t.replace(/\s+/g, " ").trim();
 }
 
 const urlPath = (u: string) => {
