@@ -199,13 +199,17 @@ export function renderFeed() {
     return `<div class="empty"><b>No listings yet.</b><br>Start your Apify task. When the run finishes, listings appear here.<br><br><button class="btn" data-action="add">Add one yourself</button></div>`;
   }
 
+  const stages = ([["stamped", "Stamped"], ["passing", "Passing"], ["near", "Near misses"], ["other", "Filtered out"],
+    ...(g.gone.length || S.filter === "gone" ? [["gone", "Off market"]] as const : [])] as const);
+  // On a phone the tabs become a dropdown and the sort menu a round icon, so they share one line with List/Map.
   return `<div class="toolbar">
-      <div class="seg" role="group" aria-label="Filter">${([["stamped", "Stamped"], ["passing", "Passing"], ["near", "Near misses"], ["other", "Filtered out"],
-        ...(g.gone.length || S.filter === "gone" ? [["gone", "Off market"]] as const : [])] as const).map(([k, t]) =>
+      <div class="seg stage-tabs" role="group" aria-label="Filter">${stages.map(([k, t]) =>
         `<button data-action="filter" data-v="${k}" aria-pressed="${S.filter === k}">${t}<span class="n">${g[k].length}</span>${k === "stamped" ? waitingDot() : ""}</button>`).join("")}</div>
+      <span class="stage-pick"><select class="sm" data-change="filter" aria-label="Filter">${stages.map(([k, t]) =>
+        `<option value="${k}" ${S.filter === k ? "selected" : ""}>${t} · ${g[k].length}</option>`).join("")}</select>${S.filter !== "stamped" ? waitingDot() : ""}</span>
       <div class="toolbar-r">
-        <select class="sm" id="sort" data-change="sort" aria-label="${S.feedView === "map" ? "Show" : "Sort"}" title="${S.feedView === "map" ? "Show" : "Sort"}">${sortOptions.map(([k, t]) =>
-          `<option value="${k}" ${current === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+        <label class="sort-pick" title="${S.feedView === "map" ? "Show" : "Sort"}">${icon("arrows-down-up", { size: 18 })}<select class="sm" id="sort" data-change="sort" aria-label="${S.feedView === "map" ? "Show" : "Sort"}">${sortOptions.map(([k, t]) =>
+          `<option value="${k}" ${current === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
         <div class="seg" role="group" aria-label="View">${(["list", "map"] as const).map((k) =>
           `<button data-action="feedview" data-v="${k}" aria-pressed="${S.feedView === k}">${k === "list" ? "List" : "Map"}</button>`).join("")}</div>
       </div>

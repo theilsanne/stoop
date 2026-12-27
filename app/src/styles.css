@@ -323,6 +323,22 @@ input.text{background:var(--bg);border:1px solid var(--line);border-radius:8px;p
 button.who{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--ink-2)}
 .narrow{display:none;margin-top:4px}
 .toolbar-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* Wide screens: tabs and a labelled sort menu. Phones: a stage dropdown on the left, and on the right a
+   round sort icon (the real select sits invisibly on top of it, so a tap opens the phone's own picker) and List/Map. */
+.stage-pick{display:none}
+.sort-pick{display:contents}
+.sort-pick > svg{display:none}
+@media (max-width:620px){
+  .toolbar{flex-wrap:nowrap;gap:8px}
+  .toolbar .stage-tabs{display:none}
+  .stage-pick{display:inline-flex;align-items:center;gap:6px;min-width:0}
+  .stage-pick select{max-width:100%}
+  .toolbar-r{flex-wrap:nowrap;gap:8px;flex:none}
+  .sort-pick{display:inline-flex;position:relative;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;
+    border:1px solid var(--line);background:var(--surface);color:var(--ink);flex:none}
+  .sort-pick > svg{display:block;pointer-events:none}
+  .sort-pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+}
 button.score{cursor:pointer;font:inherit;font-family:var(--mono);font-weight:600;font-size:18px;padding:0}
 button.score:hover{transform:scale(1.05)}
 .whybtn{align-self:flex-start;border:0;background:none;padding:2px 0;font-size:13px;color:var(--ink-2);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:pointer}

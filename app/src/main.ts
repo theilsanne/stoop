@@ -1085,6 +1085,7 @@ document.addEventListener("change", (e) => {
     save("sort", sort); // whose scores always starts at "both of us"; only the order is remembered
     render();
   }
+  if (t.dataset.change === "filter") { S.filter = t.value as Filter; S.shown = 40; render(); }
   if (t.dataset.change === "stage") setStage(t.dataset.id!, t.value as Stage);
   if (t.dataset.change === "avatar") {
     const input = t as unknown as HTMLInputElement, file = input.files?.[0];
