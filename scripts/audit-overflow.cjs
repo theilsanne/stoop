@@ -11,6 +11,7 @@ const { chromium } = require('playwright');
    if (document.documentElement.scrollWidth > vw + 1) out.push(`${where}: PAGE scrolls sideways (${document.documentElement.scrollWidth} > ${vw})`);
    for (const el of document.querySelectorAll('button, select, .btn, .badge, .chip, .seg, .stat, .hchip, .vd, .theirs')) {
      const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+     if (el.classList.contains('tip')) continue; // a tooltip hangs outside its owner on purpose
      const cs = getComputedStyle(el);
      const name = (el.className || el.tagName) + ' "' + (el.textContent||'').trim().replace(/\s+/g,' ').slice(0,30) + '"';
      // a one-line control that grew taller than its line, or whose text is cut
