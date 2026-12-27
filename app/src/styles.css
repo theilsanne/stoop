@@ -935,3 +935,9 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
 .fan-them.yes{--c:var(--good)}
 .fan-them.maybe{--c:var(--warn)}
 .fan-them.no{--c:var(--bad)}
+
+/* A small hover tooltip (also on tap or keyboard focus): text from data-tip, one item per line */
+.has-tip{position:relative;cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+.has-tip::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:20;padding:6px 10px;border-radius:8px;background:var(--ink);color:var(--surface);font:500 12.5px/1.5 var(--body);white-space:pre;opacity:0;pointer-events:none;transform:translateY(-2px);transition:opacity .12s,transform .12s;box-shadow:var(--lift)}
+.has-tip:hover::after,.has-tip:focus-visible::after,.has-tip:focus::after{opacity:1;transform:none;transition-delay:.25s}
+.has-tip:focus{outline:none}

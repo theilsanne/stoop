@@ -150,6 +150,10 @@ export function renderFeed() {
   const list = sortRows(g[S.filter]);
 
   const newCount = S.feed.filter(isNewSinceVisit).length;
+  // where the new ones went, for the tooltip on "N new since your last visit"
+  const newWhere = ([["passing", "Passing"], ["near", "Near misses"], ["other", "Filtered out"]] as const)
+    .map(([k, t]) => [t, g[k].filter((x) => isNewSinceVisit(x.row)).length] as const)
+    .filter(([, n]) => n > 0).map(([t, n]) => `${t}: ${n}`).join("&#10;");
   const lastPull = S.feed.reduce((m, r) => (r.source !== "manual" && r.last_seen_at > m ? r.last_seen_at : m), "");
   // one dropdown for order and whose scores: "score:me" = sorted by score, scored for you only
   const sortOptions: [string, string][] = [
@@ -180,7 +184,7 @@ export function renderFeed() {
           `<button data-action="feedview" data-v="${k}" aria-pressed="${S.feedView === k}">${k === "list" ? "List" : "Map"}</button>`).join("")}</div>
       </div>
     </div>
-    ${S.feedView === "map" ? renderMapShell() : `<p class="summary"><b>${S.feed.length}</b> listings${newCount ? ` · <b>${newCount}</b> new since your last visit` : ""}${lastPull ? ` · last pulled ${ago(lastPull)}` : ""}</p>
+    ${S.feedView === "map" ? renderMapShell() : `<p class="summary"><b>${S.feed.length}</b> listings${newCount ? ` · <span class="has-tip" tabindex="0" data-tip="${newWhere}" aria-label="${newCount} new since your last visit. ${newWhere.replaceAll("&#10;", ", ")}"><b>${newCount}</b> new since your last visit</span>` : ""}${lastPull ? ` · last pulled ${ago(lastPull)}` : ""}</p>
     ${list.length ? `<div class="grid">${list.slice(0, S.shown).map((x) => card(x.row, x.v)).join("")}</div>
       ${list.length > S.shown ? `<div class="more"><button class="btn" data-action="more">Show ${Math.min(40, list.length - S.shown)} more of ${list.length - S.shown}</button></div>` : ""}`
       : `<div class="empty">${empties[S.filter]}</div>`}`}`;
