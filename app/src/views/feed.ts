@@ -14,11 +14,21 @@ import { renderMapShell } from "./map.ts";
 const ICON = { yes: "thumbs-up", maybe: "question", no: "thumbs-down" } as const;
 const LABEL = { yes: "Yes", maybe: "Maybe", no: "No" } as const;
 
-export function verdictButtons(id: string) {
+/**
+ * Your three rating buttons. With partner, the other person's rating rides on the button they chose as a
+ * small badge in its colour with their initial (as on the map's pin card), so a Yes of theirs is visible
+ * even when your own rating is No.
+ */
+export function verdictButtons(id: string, opts: { partner?: boolean } = {}) {
   const mine = verdictOf(id, myId());
-  return (["yes", "maybe", "no"] as Verdict[]).map((v) =>
-    `<button class="vbtn" data-action="rate" data-id="${id}" data-v="${v}" aria-pressed="${mine === v}" aria-label="${LABEL[v]}" title="${LABEL[v]}">${icon(ICON[v], { fill: mine === v, size: 18 })}</button>`,
-  ).join("");
+  const theirs = opts.partner ? verdictOf(id, partnerId()) : null;
+  const who = partnerName();
+  return (["yes", "maybe", "no"] as Verdict[]).map((v) => {
+    const badge = theirs === v
+      ? `<span class="vbtn-them tip tip-slow ${v}" data-tip="${esc(who)}: ${verdictText(v)}" aria-hidden="true">${esc(who.slice(0, 1).toUpperCase())}</span>` : "";
+    const label = `${LABEL[v]}${theirs === v ? ` (${who} said ${verdictText(v)})` : ""}`;
+    return `<button class="vbtn" data-action="rate" data-id="${id}" data-v="${v}" aria-pressed="${mine === v}" aria-label="${esc(label)}" title="${esc(label)}">${icon(ICON[v], { fill: mine === v, size: 18 })}${badge}</button>`;
+  }).join("");
 }
 
 export const verdictText = (v: Verdict | null) => (v ? v[0].toUpperCase() + v.slice(1) : "not rated");
@@ -121,7 +131,7 @@ export function card(row: FeedRow, v: View) {
       ${fails}
       ${v.scored ? `<button class="whybtn" data-action="why" data-id="${row.id}" aria-expanded="${open}">${open ? "Hide why" : `Why ${v.passes ? v.score : "it's out"}?`}</button>` : ""}
       ${open ? whyPanel(row) : ""}
-      <div class="vote">${verdictButtons(row.id)}<span class="other">${esc(partnerName())}: ${verdictText(verdictOf(row.id, partnerId()))}</span></div>
+      <div class="vote">${verdictButtons(row.id, { partner: true })}</div>
     </div></article>`;
 }
 

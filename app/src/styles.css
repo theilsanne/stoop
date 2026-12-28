@@ -958,6 +958,14 @@ button.who[aria-pressed="true"] .ic{color:var(--accent)}
 .fan-them.yes{--c:var(--good)}
 .fan-them.maybe{--c:var(--warn)}
 .fan-them.no{--c:var(--bad)}
+/* The other person's rating on a card: a small badge with their initial on the button they chose */
+.vbtn{position:relative}
+.vbtn-them{position:absolute;right:-5px;top:-6px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;
+  font:700 9.5px/1 var(--body);color:#fff;background:var(--c);border:2px solid var(--surface);pointer-events:auto}
+.vbtn-them.tip{position:absolute}
+.vbtn-them.yes{--c:var(--good)}
+.vbtn-them.maybe{--c:var(--warn)}
+.vbtn-them.no{--c:var(--bad)}
 
 /* The tooltip: put class "tip" and data-tip="…" on anything (a line break in data-tip starts a new
    line). It shows below on hover, tap or keyboard focus. .tip-left shows it to the left instead;

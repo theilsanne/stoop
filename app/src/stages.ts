@@ -32,10 +32,13 @@ export const shouldShortlist = (stage: Stage, mine: boolean, theirs: boolean) =>
 export function ratingRank(a: Verdict | null, b: Verdict | null): number {
   const yes = Number(a === "yes") + Number(b === "yes");
   if (yes === 2) return 0;
-  if (yes === 1) return 1;
-  if (a === "maybe" || b === "maybe") return 2;
-  if (!a && !b) return 3;
-  return a === "no" && b === "no" ? 5 : 4;
+  if (yes === 1) {                      // one Yes: then by the other rating, Maybe, none, No
+    const other = a === "yes" ? b : a;
+    return other === "maybe" ? 1 : !other ? 2 : 3;
+  }
+  if (a === "maybe" || b === "maybe") return 4;
+  if (!a && !b) return 5;
+  return a === "no" && b === "no" ? 7 : 6;
 }
 
 /**

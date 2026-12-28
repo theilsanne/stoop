@@ -51,11 +51,13 @@ test("both stamps never pull a listing back from a later stage", () => {
 
 test("By rating: a Yes from either of you comes first; it's only a No when you both said No", () => {
   const order = [
-    ["yes", "yes"], ["yes", "no"], ["maybe", null], [null, null], ["no", null], ["no", "no"],
+    ["yes", "yes"], ["yes", "maybe"], ["yes", null], ["yes", "no"], ["maybe", null], [null, null], ["no", null], ["no", "no"],
   ].map(([a, b]) => ratingRank(a as never, b as never));
-  assert.deepEqual(order, [0, 1, 2, 3, 4, 5]);
-  assert.equal(ratingRank(null, "yes"), 1);
-  assert.equal(ratingRank("maybe", "no"), 2);
+  assert.deepEqual(order, [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(ratingRank("maybe", "yes"), 1, "order doesn't matter");
+  assert.equal(ratingRank(null, "yes"), 2);
+  assert.equal(ratingRank("no", "yes"), 3, "your No under Noah's Yes sits below his Yes with your Maybe");
+  assert.equal(ratingRank("maybe", "no"), 4);
 });
 
 test("rated into Passing: a Yes from one of you and a Yes or Maybe from the other", () => {
