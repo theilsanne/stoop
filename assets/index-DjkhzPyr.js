@@ -4524,7 +4524,7 @@ void main() {
     <section class="panel" id="watching"><h2>Watched buildings</h2>
       <p class="small">When a pull finds a new listing in one of these, you both get an alert, even if it doesn't pass your criteria. Only listings our StreetEasy search covers are seen.</p>
       ${T.watches.length?`<ul class="places">${T.watches.map(t=>`<li><div><b>${ge(t.label)}</b>${(()=>{const i=T.feed.filter(s=>Vu(s.address)?.id===t.id).length;return`<div class="small">${i?`${i} listing${i===1?"":"s"} there now`:"Nothing listed there now"}</div>`})()}</div><button class="x" data-action="unwatch" data-id="${t.id}">Stop</button></li>`).join("")}</ul>`:""}
-      <form id="addwatch" class="placeform">
+      <form id="addwatch" class="placeform watchform">
         <input id="watch-address" class="text" placeholder="Street address" title="e.g. 566 Sterling Place" required aria-label="Street address of a building to watch">
         <button class="btn primary" type="submit">Watch</button>
       </form>
