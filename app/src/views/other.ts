@@ -56,7 +56,7 @@ export function renderSettings() {
         const n = S.feed.filter((r) => watchOf(r.address)?.id === w.id).length;
         return `<div class="small">${n ? `${n} listing${n === 1 ? "" : "s"} there now` : "Nothing listed there now"}</div>`;
       })()}</div><button class="x" data-action="unwatch" data-id="${w.id}">Stop</button></li>`).join("")}</ul>` : ""}
-      <form id="addwatch" class="placeform">
+      <form id="addwatch" class="placeform watchform">
         <input id="watch-address" class="text" placeholder="Street address" title="e.g. 566 Sterling Place" required aria-label="Street address of a building to watch">
         <button class="btn primary" type="submit">Watch</button>
       </form>

@@ -623,6 +623,9 @@ img.av{object-fit:cover;background:var(--surface-2)}
 .placeform{display:grid;grid-template-columns:minmax(80px,.4fr) 1fr auto;gap:8px}
 .placeform input.text,.placeform #place-label{width:100%;min-width:0;flex:none}
 @container (max-width:460px){.placeform{grid-template-columns:1fr auto;grid-template-areas:"name name" "addr add"}.placeform #place-label{grid-area:name}.placeform #place-address{grid-area:addr}.placeform button{grid-area:add}}
+/* Watched buildings: one address and a button, not the Places name + address + button */
+.placeform.watchform{grid-template-columns:1fr auto;grid-template-areas:none}
+.placeform.watchform button{grid-area:auto}
 .panel-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .panel > p.small{margin:-4px 0 0}
 
