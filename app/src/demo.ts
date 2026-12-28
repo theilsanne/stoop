@@ -2,12 +2,13 @@
 // Turned on with VITE_DEMO=1 (local testing) or ?demo in the URL.
 // Scores are computed with the same scoring.ts the server uses.
 
+import { buildingKey, buildingLabel } from "../../supabase/functions/_shared/watch.ts";
 import { matches, searchable, type SearchKey } from "./search.ts";
 import { groupByOwner, scoreListing } from "../../supabase/functions/_shared/scoring.ts";
 import type { Api } from "./api.ts";
 import { isNewId } from "./api.ts";
 import type {
-  CriteriaChange, Criterion, FeedRow, Listing, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Relist, Stamp, Verdict,
+  CriteriaChange, Criterion, FeedRow, Listing, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Relist, Stamp, Verdict, Watch,
 } from "./types.ts";
 
 const YOU = "demo-you", PARTNER = "demo-partner";
@@ -224,6 +225,28 @@ export class DemoApi implements Api {
     else this.ratingRows.push({ listing_id: listingId, user_id: YOU, verdict, note });
   }
   async stamps() { return this.stampRows.map((s) => ({ ...s })); }
+  /** Watched buildings: the first sample listing's building, to start with. */
+  private watchList: Watch[] | null = null;
+  async watches(): Promise<Watch[]> {
+    if (!this.watchList) {
+      const row = (await this.everything()).find((r) => r.id === "d1");
+      const key = row && buildingKey(row.address);
+      this.watchList = row && key ? [{ id: "w1", building_key: key, label: buildingLabel(row.address!) }] : [];
+    }
+    return this.watchList.slice();
+  }
+  async watchBuilding(address: string): Promise<Watch> {
+    const key = buildingKey(address);
+    if (!key) throw new Error("Watching a building: that needs a street number, like 566 Sterling Place");
+    const list = await this.watches();
+    const had = list.find((w) => w.building_key === key);
+    if (had) return had;
+    const w = { id: `w${Date.now()}`, building_key: key, label: buildingLabel(address) };
+    this.watchList = [...list, w];
+    return w;
+  }
+  async unwatchBuilding(id: string) { this.watchList = (await this.watches()).filter((w) => w.id !== id); }
+
   /** One sample relist, two days ago, a little cheaper than before. */
   async relists(): Promise<Relist[]> {
     const row = (await this.everything()).find((r) => r.id === "d3");

@@ -93,6 +93,13 @@ export interface Profile {
 
 /** "I really like this one": one per person per listing. */
 /** A flat StreetEasy relisted under a new listing number: when, and the rent it was listed at before. */
+/** A building you're both watching: a new listing there sends an alert, passing or not. */
+export interface Watch {
+  id: string;
+  building_key: string;
+  label: string;
+}
+
 export interface Relist {
   listing_id: string;
   relisted_at: string;

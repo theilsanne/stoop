@@ -1,8 +1,9 @@
+import { watchFor } from "../../supabase/functions/_shared/watch.ts";
 import type { AlertState } from "./push.ts";
 import type { AddState } from "./views/add.ts";
 import type { ScorableListing } from "../../supabase/functions/_shared/scoring.ts";
 import type { Api } from "./api.ts";
-import type { Criterion, FeedRow, Me, PersonScore, Place, Profile, Rating, Relist, Stamp, Verdict } from "./types.ts";
+import type { Criterion, FeedRow, Me, PersonScore, Place, Profile, Rating, Relist, Stamp, Verdict, Watch } from "./types.ts";
 import { CATALOG, type FieldDef } from "./catalog.ts";
 import { IMPORTANT_WEIGHT, type Level, withLevel } from "./criteria-edit.ts";
 import { clone, save, store } from "./util.ts";
@@ -25,6 +26,7 @@ export interface State {
   gone: FeedRow[];
   ratings: Rating[];
   stamps: Stamp[];         // "I really like this one", both people's
+  watches: Watch[];        // buildings you're watching (a new listing there sends you both an alert)
   relists: Relist[];       // flats StreetEasy relisted lately (shown with a "Relisted" tag for a week)
   criteria: Criterion[];   // both people's saved lists
   places: Place[];         // commute destinations, both people's
@@ -68,7 +70,7 @@ function savedTab(): Tab {
 
 export function initState(api: Api) {
   Object.assign(S, {
-    api, me: null, profiles: [], feed: [], gone: [], ratings: [], stamps: [], relists: [], criteria: [], places: [], draft: [],
+    api, me: null, profiles: [], feed: [], gone: [], ratings: [], stamps: [], watches: [], relists: [], criteria: [], places: [], draft: [],
     tab: savedTab(), lens: "both",
     filter: "passing", sort: store<Sort>("sort", "score"), feedView: store<"list" | "map">("feedView", "list"),
     whyOpen: new Set(), shown: 40,
@@ -297,6 +299,9 @@ export const likedIds = () => [...new Set([
   ...S.ratings.filter((r) => r.verdict === "yes").map((r) => r.listing_id),
 ])];
 
+
+/** The watch a listing's building is under, if you're watching it. */
+export const watchOf = (address: string | null) => watchFor(address, S.watches);
 
 /** Relisted within the last week: the listing gets a "Relisted" tag. */
 export const RELIST_DAYS = 7;

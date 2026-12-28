@@ -1,4 +1,4 @@
-import { S, myId, partner, partnerName, placeName } from "../state.ts";
+import { S, myId, partner, partnerName, placeName, watchOf } from "../state.ts";
 import { icon } from "../icons.ts";
 import { esc, store } from "../util.ts";
 import { avatar } from "./avatar.ts";
@@ -49,6 +49,17 @@ export function renderSettings() {
         return `<div class="panel-foot"><button class="btn" data-action="recommute" ${busy ? "disabled" : ""}>${busy ? "Updating…" : "Update commute times"}</button>${
           missing ? `<span class="small">${missing} listing${missing === 1 ? "" : "s"} still need${missing === 1 ? "s" : ""} times</span>` : ""}</div>`;
       })() : ""}
+    </section>
+    <section class="panel" id="watching"><h2>Watched buildings</h2>
+      <p class="small">When a pull finds a new listing in one of these, you both get an alert, even if it doesn't pass your criteria. Only listings our StreetEasy search covers are seen.</p>
+      ${S.watches.length ? `<ul class="places">${S.watches.map((w) => `<li><div><b>${esc(w.label)}</b>${(() => {
+        const n = S.feed.filter((r) => watchOf(r.address)?.id === w.id).length;
+        return `<div class="small">${n ? `${n} listing${n === 1 ? "" : "s"} there now` : "Nothing listed there now"}</div>`;
+      })()}</div><button class="x" data-action="unwatch" data-id="${w.id}">Stop</button></li>`).join("")}</ul>` : ""}
+      <form id="addwatch" class="placeform">
+        <input id="watch-address" class="text" placeholder="Street address" title="e.g. 566 Sterling Place" required aria-label="Street address of a building to watch">
+        <button class="btn primary" type="submit">Watch</button>
+      </form>
     </section>
     ${alertsPanel(me?.notify_threshold ?? 70)}
     ${themePanel()}

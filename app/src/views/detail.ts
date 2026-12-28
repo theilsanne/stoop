@@ -1,5 +1,7 @@
 import { mentions } from "../../../supabase/functions/_shared/scoring.ts";
-import { S, findRow, myId, partnerId, partnerName, personScore, placeName, ratingOf, verdictOf, viewOf, myCriteria } from "../state.ts";
+import { buildingKey } from "../../../supabase/functions/_shared/watch.ts";
+import { icon } from "../icons.ts";
+import { S, watchOf, findRow, myId, partnerId, partnerName, personScore, placeName, ratingOf, verdictOf, viewOf, myCriteria } from "../state.ts";
 import { STAGES, type FeedRow, type PricePoint } from "../types.ts";
 import { ago, beds, esc, fmtDate, fmtDateYear, money, routeHTML, googleMapsUrl } from "../util.ts";
 import { KIND_LABEL, LANDLORD_LABEL, siteName, warningSigns } from "../takeover.ts";
@@ -95,7 +97,7 @@ export function renderSheet() {
     <div class="sheet-head">
       <div class="grabber" aria-hidden="true"><span></span></div>
       <div class="sheet-top"><div><h2>${esc(row.address)}${row.unit ? ` <span class="unit">${esc(row.unit)}</span>` : ""}</h2>
-        <div class="hood">${esc(row.neighborhood)}</div></div>
+        <div class="hood">${esc(row.neighborhood)}${watchButton(row)}</div></div>
         <button class="close" data-action="closesheet" id="close-sheet">Close</button></div>
       <div class="stage-row">
         <select class="sm stage" id="stage" data-change="stage" data-id="${row.id}" data-stage="${row.stage}" aria-label="Stage" title="Stage">${STAGES.map(([k, t]) => `<option value="${k}" ${row.stage === k ? "selected" : ""}>${t}</option>`).join("")}</select>
@@ -149,4 +151,13 @@ export function renderSheet() {
 
     <div class="box"><h3>Price history</h3><div class="spark">${pts ? sparkline(pts) : '<span class="small">Loading…</span>'}</div></div>
   </div></div>`;
+}
+
+/** Watch this listing's building: any new listing there alerts you both, passing or not. */
+function watchButton(row: { id: string; address: string | null }) {
+  if (!buildingKey(row.address)) return "";
+  const w = watchOf(row.address);
+  return `<button class="watch-btn${w ? " on" : ""}" data-action="watch" data-id="${row.id}" aria-pressed="${!!w}"
+    title="${w ? `You're watching ${esc(w.label)}: a new listing there alerts you both. Tap to stop.` : "Get an alert when anything new is listed in this building"}">${
+    icon("eye", { fill: !!w, size: 15 })}${w ? "Watching building" : "Watch building"}</button>`;
 }

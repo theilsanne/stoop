@@ -19,6 +19,8 @@ import stamp from "@phosphor-icons/core/assets/regular/stamp.svg?raw";
 import star from "@phosphor-icons/core/assets/regular/star.svg?raw";
 import calendarDots from "@phosphor-icons/core/assets/regular/calendar-dots.svg?raw";
 import binoculars from "@phosphor-icons/core/assets/regular/binoculars.svg?raw";
+import eye from "@phosphor-icons/core/assets/regular/eye.svg?raw";
+import eyeFill from "@phosphor-icons/core/assets/fill/eye-fill.svg?raw";
 import paperPlane from "@phosphor-icons/core/assets/regular/paper-plane-tilt.svg?raw";
 import key from "@phosphor-icons/core/assets/regular/key.svg?raw";
 import archive from "@phosphor-icons/core/assets/regular/archive.svg?raw";
@@ -30,9 +32,9 @@ import thumbsDownFill from "@phosphor-icons/core/assets/fill/thumbs-down-fill.sv
 
 const REGULAR = {
   stairs, "caret-left": caretLeft, "caret-right": caretRight, x, trash, info, gear, sun, moon, "magnifying-glass": magnifyingGlass, plus, "arrows-down-up": arrowsDownUp, "thumbs-up": thumbsUp, question, "thumbs-down": thumbsDown,
-  stamp, star, "calendar-dots": calendarDots, binoculars, "paper-plane": paperPlane, key, archive,
+  stamp, star, "calendar-dots": calendarDots, binoculars, eye, "paper-plane": paperPlane, key, archive,
 };
-const FILL: Partial<Record<IconName, string>> = { "thumbs-up": thumbsUpFill, question: questionFill, "thumbs-down": thumbsDownFill };
+const FILL: Partial<Record<IconName, string>> = { eye: eyeFill, "thumbs-up": thumbsUpFill, question: questionFill, "thumbs-down": thumbsDownFill };
 
 export type IconName = keyof typeof REGULAR;
 

@@ -1,10 +1,11 @@
 // Everything the app reads or writes goes through this interface.
 // SupabaseApi talks to your project; DemoApi (demo.ts) runs on sample data.
 
+import { buildingKey, buildingLabel } from "../../supabase/functions/_shared/watch.ts";
 import { matches, searchable, type SearchKey } from "./search.ts";
 import { createClient } from "@supabase/supabase-js";
 import type {
-  CommuteResult, CriteriaChange, Criterion, EnrichResult, FeedRow, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Relist, Stamp, Verdict,
+  CommuteResult, CriteriaChange, Criterion, EnrichResult, FeedRow, Me, NewListing, Place, PricePoint, Profile, Rating, Stage, Relist, Stamp, Verdict, Watch,
 } from "./types.ts";
 
 export interface TestResult { phones: number; sent: number; failed: number; removed: number; errors: string[] }
@@ -29,6 +30,11 @@ export interface Api {
   offMarket(ids: string[]): Promise<FeedRow[]>;
   /** Flats StreetEasy relisted under a new number (the merge in ingest notes them). */
   relists(): Promise<Relist[]>;
+  /** Buildings you're watching (shared by the two of you). */
+  watches(): Promise<Watch[]>;
+  /** Watch the building at this address ("566 Sterling Place #3B" watches 566 Sterling Pl). */
+  watchBuilding(address: string): Promise<Watch>;
+  unwatchBuilding(id: string): Promise<void>;
   /** Off-market listings matching a search (search.ts). Listings still for rent are searched on the phone. */
   findListings(k: SearchKey): Promise<FeedRow[]>;
   /** Save a listing you added by hand, or changes to one (id). Returns its id. It's scored by the next rescore(). */
@@ -294,6 +300,27 @@ export class SupabaseApi implements Api {
       { onConflict: "listing_id,user_id" },
     );
     fail("Saving your rating", error);
+  }
+
+  async watches() {
+    const { data, error } = await this.sb.from("watched_buildings").select("id,building_key,label").order("label");
+    fail("Loading watched buildings", error);
+    return data as Watch[];
+  }
+
+  async watchBuilding(address: string) {
+    const key = buildingKey(address);
+    if (!key) throw new Error("Watching a building: that needs a street number, like 566 Sterling Place");
+    const { data, error } = await this.sb.from("watched_buildings")
+      .upsert({ building_key: key, label: buildingLabel(address) }, { onConflict: "building_key", ignoreDuplicates: false })
+      .select("id,building_key,label").single();
+    fail("Watching the building", error);
+    return data as Watch;
+  }
+
+  async unwatchBuilding(id: string) {
+    const { error } = await this.sb.from("watched_buildings").delete().eq("id", id);
+    fail("Unwatching the building", error);
   }
 
   async relists() {

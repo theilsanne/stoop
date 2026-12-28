@@ -5,7 +5,7 @@ import { cardStamp, waitingDot } from "./stamps.ts";
 import {
   S, isNewSinceVisit, placeName, myId, partnerId, partnerName, personScore, verdictOf, viewOf,
   type Filter, type Lens, type Sort, type View,
-  relistOf,
+  relistOf, watchOf,
 } from "../state.ts";
 import type { FeedRow, PersonScore, Verdict } from "../types.ts";
 import { ago, beds, esc, fmtDate, money } from "../util.ts";
@@ -30,6 +30,10 @@ function badges(row: FeedRow) {
   if (row.status === "off_market") b.push(`<span class="badge" data-tone="bad" title="StreetEasy says it's rented or no longer available">Off market</span>`);
   if (row.takeover) b.push('<span class="badge">Takeover</span>');
   if (isNewSinceVisit(row)) b.push('<span class="badge" data-tone="accent">New</span>');
+  // in a building you're watching
+  const watch = watchOf(row.address);
+  if (watch) b.push(`<span class="badge tip watched" data-tone="accent" tabindex="0" data-tip="You're watching ${esc(watch.label)}">${icon("eye", { fill: true, size: 12 })}Watched</span>`);
+
   // relisted in the last week (a new StreetEasy listing of a flat Stoop already had): worth a fresh look
   const relist = relistOf(row.id);
   if (relist) {

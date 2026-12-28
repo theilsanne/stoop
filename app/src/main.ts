@@ -11,7 +11,7 @@ import {
   S, draftDirty, initState, myCriteria, myId, persistDraft, ratingOf, resetDraft,
   restoreDraft, columnFor, stampedBy, stampsOf, verdictOf,
   type Filter, type Lens, type LoadStep, type Tab, draftChanges, findRow, setLevel,
-  viewOf,
+  viewOf, watchOf,
 } from "./state.ts";
 import { squareAvatar } from "./avatar.ts";
 import type { Criterion, FeedRow, Place, Profile, Rating, Stage, Stamp, Verdict } from "./types.ts";
@@ -452,6 +452,8 @@ async function load() {
   const restP = api.feed("rest");
   // relists are a nice-to-have: if they can't load (say the table isn't set up yet), nothing else waits
   const relistsP = api.relists().catch(() => S.relists);
+  const watchesP = api.watches().catch(() => S.watches); // likewise
+
   restP.catch(() => {}); // handled below; this just stops an early failure being reported as unhandled
   try {
     const [first, [ratings, stamps], [profiles, criteria, places]] = await Promise.all([
@@ -475,7 +477,7 @@ async function load() {
       ...ratings.filter((r) => r.verdict === "yes").map((r) => r.listing_id)])]).catch(() => S.gone);
     const seen = new Set(first.map((r) => r.id));
     const feed = [...first, ...rest.filter((r) => !seen.has(r.id))];
-    Object.assign(S, { profiles, feed, ratings, stamps, criteria, places, gone, relists: await relistsP });
+    Object.assign(S, { profiles, feed, ratings, stamps, criteria, places, gone, relists: await relistsP, watches: await watchesP });
     replayEdits(since);
     if (!wantDemo) void writeSnapshot(me, { at: Date.now(), profiles, feed, gone, ratings, stamps, criteria, places });
     S.error = null;
@@ -1033,6 +1035,22 @@ document.addEventListener("click", (e) => {
         await alertState(api); // make sure this phone is saved on the server first
         testResult(await api.testAlert());
       }); return;
+      case "watch": {
+        const row = findRow(id);
+        if (!row?.address) return;
+        const w = watchOf(row.address);
+        (w ? api.unwatchBuilding(w.id).then(() => null) : api.watchBuilding(row.address)).then(async (added) => {
+          S.watches = await api.watches();
+          toast(added ? `Watching ${added.label}. A new listing there will alert you both.` : `Stopped watching ${w!.label}`);
+          render();
+        }, showError);
+        return;
+      }
+      case "unwatch": {
+        const w = S.watches.find((x) => x.id === id);
+        api.unwatchBuilding(id).then(async () => { S.watches = await api.watches(); toast(`Stopped watching ${w?.label ?? "the building"}`); render(); }, showError);
+        return;
+      }
       case "removeplace": {
         api.removePlace(id).then(async () => { S.places = await api.places(); S.feed = await api.feed(); toast("Place removed"); render(); }, showError);
         return;
@@ -1150,6 +1168,18 @@ document.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = ($("myname") as HTMLInputElement).value.trim();
     api.updateMyName(name).then(async () => { S.profiles = await api.profiles(); toast("Name saved"); render(); }, showError);
+    return;
+  }
+  if (form.id === "addwatch") {
+    e.preventDefault();
+    const input = $("watch-address") as HTMLInputElement;
+    const address = input.value.trim();
+    if (!address) return;
+    api.watchBuilding(address).then(async (w) => {
+      S.watches = await api.watches(); S.error = null;
+      toast(`Watching ${w.label}. A new listing there will alert you both.`);
+      render();
+    }, showError);
     return;
   }
   if (form.id === "addplace") {

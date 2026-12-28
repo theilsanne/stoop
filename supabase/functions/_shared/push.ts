@@ -13,6 +13,7 @@
 
 import webpush from "npm:web-push@3.6.7";
 import type { DB } from "./pipeline.ts";
+import { watchFor } from "./watch.ts";
 
 export const APP_URL = Deno.env.get("APP_URL") ?? "https://theilsanne.github.io/stoop/";
 
@@ -91,8 +92,8 @@ const openUrl = (id: string) => `${APP_URL}?open=${encodeURIComponent(id)}`;
 const photo = (l: Listing) => l.photos?.[0]?.replace(/-full\.(webp|jpg|jpeg|png)$/i, "-p_e.$1");
 
 /**
- * After an ingest: alert each of you about new listings that pass and clear your
- * threshold, and about price drops on listings you're interested in.
+ * After an ingest: alert both of you about any new listing in a building you're watching, each of you
+ * about new listings that pass and clear your threshold, and about price drops on listings you're interested in.
  */
 export async function sendAlerts(
   db: DB,
@@ -112,8 +113,25 @@ export async function sendAlerts(
   const byId = new Map(((rows ?? []) as Listing[]).map((l) => [l.id, l]));
   let sent = 0;
 
-  // 1. new listings that pass for both of you
-  const passing = newIds.filter((id) => scores[id]?.passes && byId.has(id));
+  // 1. new listings in a building you're watching, to both of you, whether or not they pass
+  const { data: watchRows } = await db.from("watched_buildings").select("building_key, label");
+  const watches = (watchRows ?? []) as { building_key: string; label: string }[];
+  const watched = newIds.filter((id) => byId.has(id) && watchFor(byId.get(id)!.address, watches));
+  const freshWatched = await claim(db, watched.map((id) => ({ listing_id: id, reason: "watched_building" })));
+  for (const id of watched.filter((x) => freshWatched.has(x))) {
+    const l = byId.get(id)!;
+    const w = watchFor(l.address, watches)!;
+    const r = await sendTo(db, profiles.map((p) => p.id), {
+      title: `New at ${w.label}${l.unit ? " · " + l.unit : ""}`,
+      body: [money(l.net_effective_rent ?? l.price), bedsText(l.beds),
+        scores[id] ? (scores[id].passes ? `passes · ${scores[id].score}` : "doesn't pass your criteria") : null].filter(Boolean).join(" · "),
+      url: openUrl(id), image: photo(l), tag: id,
+    });
+    sent += r.sent;
+  }
+
+  // 2. new listings that pass for both of you (watched ones already had their alert)
+  const passing = newIds.filter((id) => scores[id]?.passes && byId.has(id) && !watched.includes(id));
   const fresh = await claim(db, passing.map((id) => ({ listing_id: id, reason: "new_high_score" })));
   for (const p of profiles) {
     const mine = passing.filter((id) => fresh.has(id) && scores[id].score >= p.notify_threshold)
@@ -140,7 +158,7 @@ export async function sendAlerts(
     }
   }
 
-  // 2. price drops on listings you're interested in (said Yes or Maybe, or in the pipeline)
+  // 3. price drops on listings you're interested in (said Yes or Maybe, or in the pipeline)
   if (drops.length) {
     const dropIds = drops.map((d) => d.id);
     const [{ data: liked }, { data: tracked }] = await Promise.all([
@@ -165,5 +183,5 @@ export async function sendAlerts(
       sent += r.sent;
     }
   }
-  return { sent, new_alerted: fresh.size };
+  return { sent, new_alerted: fresh.size, watched_alerted: freshWatched.size };
 }
