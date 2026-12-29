@@ -21,6 +21,18 @@ export function waitingFor(stage: Stage, mine: boolean, theirs: boolean): "me" |
   return theirs ? "me" : "partner";
 }
 
+/** What one of you has done with a listing. */
+export interface Reaction { verdict: Verdict | null; stamped: boolean }
+
+/**
+ * Your turn: your partner has rated or stamped it (any rating, a No included) and you've done neither.
+ * One you've since passed on in the pipeline has nothing left to decide.
+ */
+export function yourTurn(stage: Stage, mine: Reaction, theirs: Reaction): boolean {
+  const reacted = (r: Reaction) => r.verdict != null || r.stamped;
+  return stage !== "passed" && reacted(theirs) && !reacted(mine);
+}
+
 /** Both of you stamped it and it hasn't moved on: it becomes a shortlist. A listing already further along stays put. */
 export const shouldShortlist = (stage: Stage, mine: boolean, theirs: boolean) => stage === "new" && mine && theirs;
 

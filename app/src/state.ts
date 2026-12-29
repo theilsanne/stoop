@@ -7,14 +7,14 @@ import type { Criterion, FeedRow, Me, PersonScore, Place, Profile, Rating, Relis
 import { CATALOG, type FieldDef } from "./catalog.ts";
 import { IMPORTANT_WEIGHT, type Level, withLevel } from "./criteria-edit.ts";
 import { clone, save, store } from "./util.ts";
-import { columnOf, waitingFor, type Column } from "./stages.ts";
+import { columnOf, waitingFor, yourTurn, type Column } from "./stages.ts";
 
 export type Tab = "feed" | "pipeline" | "criteria" | "settings";
 export type Lens = "both" | "me" | "partner";
 /** The parts of a first load, in the order the loader shows them. */
 export type LoadStep = "signin" | "listings" | "ratings" | "criteria";
 
-export type Filter = "passing" | "near" | "other" | "stamped" | "gone";
+export type Filter = "passing" | "near" | "other" | "stamped" | "turn" | "gone";
 export type Sort = "score" | "newest" | "rent" | "rated";
 
 export interface State {
@@ -187,6 +187,12 @@ export const waitingForMe = () => S.feed.filter((r) => {
   const s = stampsOf(r.id);
   return waitingFor(r.stage, s.mine, s.theirs) === "me";
 });
+
+/** Your partner has rated or stamped it, and you haven't done either yet. */
+export const isYourTurn = (r: FeedRow) => {
+  const s = stampsOf(r.id);
+  return yourTurn(r.stage, { verdict: verdictOf(r.id, myId()), stamped: s.mine }, { verdict: verdictOf(r.id, partnerId()), stamped: s.theirs });
+};
 
 // ---------- scores ----------
 export interface View { score: number; passes: boolean; near: boolean; failed: string[]; scored: boolean }

@@ -140,6 +140,8 @@ export class DemoApi implements Api {
     { listing_id: "d8", user_id: YOU, verdict: "yes", note: "Big kitchen. Bedroom 2 is small but fine for an office." },
     { listing_id: "d8", user_id: PARTNER, verdict: "maybe", note: null },
     { listing_id: "d2", user_id: PARTNER, verdict: "yes", note: null },
+    { listing_id: "d9", user_id: PARTNER, verdict: "yes", note: null },   // d9, d7 and the stamp on d6: Your turn
+    { listing_id: "d7", user_id: PARTNER, verdict: "no", note: null },
   ];
   private stages = new Map<string, Stage>([["d2", "shortlisted"], ["d3", "tour_requested"], ["d8", "toured"]]);
   private log: CriteriaChange[] = [];
@@ -154,6 +156,7 @@ export class DemoApi implements Api {
     { listing_id: "d2", user_id: PARTNER, stamped_at: new Date(Date.now() - 864e5).toISOString() },
     { listing_id: "d2", user_id: YOU, stamped_at: new Date(Date.now() - 6 * 36e5).toISOString() },  // both stamped: shortlisted
     { listing_id: "d1", user_id: YOU, stamped_at: new Date(Date.now() - 3 * 36e5).toISOString() },  // waiting for the partner
+    { listing_id: "d6", user_id: PARTNER, stamped_at: new Date(Date.now() - 4 * 36e5).toISOString() }, // waiting for you
   ];
 
   async me(): Promise<Me | null> { return this.signedIn ? { id: YOU, email: "you@example.com" } : null; }

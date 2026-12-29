@@ -11,7 +11,7 @@ import { icon } from "../icons.ts";
 import type { FeedRow } from "../types.ts";
 import { S, myId, partnerId, partnerName, verdictOf, type View } from "../state.ts";
 import { beds, esc, money, save, store, googleMapsUrl, LINE_COLORS } from "../util.ts";
-import { commuteLine, groups, sortRows, verdictButtons, verdictText } from "./feed.ts";
+import { commuteLine, inTab, sortRows, verdictButtons, verdictText } from "./feed.ts";
 import { ratingRank } from "../stages.ts";
 import { cardPhotos, sized } from "./photos.ts";
 
@@ -53,7 +53,7 @@ async function loadSubway() {
 }
 
 /** Listings with a location that pass the Passing / Near misses / Filtered out switch. */
-const located = () => groups()[S.filter].filter((x) => x.row.lat != null && x.row.lng != null);
+const located = () => inTab().filter((x) => x.row.lat != null && x.row.lng != null);
 
 /** Who gave a listing a thumbs-up, as names. */
 function likers(id: string) {
@@ -110,7 +110,7 @@ function listItem({ row, v }: ReturnType<typeof located>[number]) {
 }
 
 export function renderMapShell() {
-  const all = groups()[S.filter];
+  const all = inTab();
   const here = located();
   // every listing in this tab (the pins themselves show who said Yes)
   const shown = sortRows(here);

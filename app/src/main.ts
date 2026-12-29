@@ -20,7 +20,7 @@ import type { Level } from "./criteria-edit.ts";
 import { changeLog, refreshBars, renderCriteria, resetLive } from "./views/criteria.ts";
 import { editOf, emptyAdd, formSigns, readIntoForm, renderAdd, toggleTick, toListing, type AddFields } from "./views/add.ts";
 import { history, renderSheet, routes } from "./views/detail.ts";
-import { parseSort, ratedInOnly, renderFeed } from "./views/feed.ts";
+import { parseSort, ratedInOnly, refreshTurnCount, renderFeed, resetTurn } from "./views/feed.ts";
 import { initDrag } from "./drag.ts";
 import { inkDefs, inkOf, myFace, seal, waitingDot } from "./views/stamps.ts";
 import { mountStamp } from "./stamp3d.ts";
@@ -653,12 +653,12 @@ async function rate(id: string, v: Verdict) {
     const to: Filter = liftedNow ? "passing" : viewOf(row).near ? "near" : "other";
     const name = { passing: "Passing", near: "Near misses", other: "Filtered out" }[to as "passing" | "near" | "other"];
     toast(liftedNow ? "Your ratings moved it into Passing" : `Back to ${name}`, {
-      action: S.filter === to ? undefined : { label: "Show me", run: () => { S.filter = to; S.shown = 40; render(); void openSheet(id); } },
+      action: S.filter === to ? undefined : { label: "Show me", run: () => { S.filter = to; S.shown = 40; resetTurn(); render(); void openSheet(id); } },
     });
   }
   // on the map, just that pin and its card change, so the map doesn't redraw under you
   closeFan();
-  if (!(S.tab === "feed" && S.feedView === "map" && !S.openId && refreshPin(id))) render();
+  if (!(S.tab === "feed" && S.feedView === "map" && !S.openId && refreshPin(id))) render(); else refreshTurnCount();
   if (next) pop([...document.querySelectorAll(`.vbtn[data-id="${CSS.escape(id)}"][data-v="${next}"]`)]);
   try { await api.setRating(id, next, note); } catch (e) { showError(e, () => api.setRating(id, next, note).catch((e2) => showError(e2))); }
 }
@@ -949,7 +949,7 @@ document.addEventListener("click", (e) => {
       case "viewphoto": openViewer(id, Number(v)); return;
       case "closeviewer": closeViewer(); return;
       case "tab":
-        S.tab = v as Tab; save("tab", v); S.shown = 40; window.scrollTo(0, 0);
+        S.tab = v as Tab; save("tab", v); S.shown = 40; resetTurn(); window.scrollTo(0, 0);
         if (v === "criteria") { resetLive(); if (changeLog.rows == null) loadLog(); }
         break;
       case "why": {
@@ -959,7 +959,7 @@ document.addEventListener("click", (e) => {
         if (opening) unfold(document.querySelector(`[data-open="${CSS.escape(id)}"] .why-panel`));
         return;
       }
-      case "filter": S.filter = v as Filter; S.shown = 40; break;
+      case "filter": S.filter = v as Filter; S.shown = 40; resetTurn(); break;
       case "more": S.shown += 40; break;
       case "feedview": S.feedView = v as "list" | "map"; save("feedView", v); break;
       case "maplist": showList.on = !showList.on; save("mapList", showList.on); break;
@@ -1083,7 +1083,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     const keys = TABS.map(([k]) => k), i = keys.indexOf(tab.dataset.v as Tab);
     const next = e.key === "Home" ? 0 : e.key === "End" ? keys.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + keys.length) % keys.length;
-    S.tab = keys[next]; save("tab", S.tab); S.shown = 40; window.scrollTo(0, 0);
+    S.tab = keys[next]; save("tab", S.tab); S.shown = 40; resetTurn(); window.scrollTo(0, 0);
     if (S.tab === "criteria") { resetLive(); if (changeLog.rows == null) loadLog(); }
     render();
     document.getElementById(`tab-${S.tab}`)?.focus();
@@ -1111,7 +1111,7 @@ document.addEventListener("change", (e) => {
     save("sort", sort); // whose scores always starts at "both of us"; only the order is remembered
     render();
   }
-  if (t.dataset.change === "filter") { S.filter = t.value as Filter; S.shown = 40; render(); }
+  if (t.dataset.change === "filter") { S.filter = t.value as Filter; S.shown = 40; resetTurn(); render(); }
   if (t.dataset.change === "stage") setStage(t.dataset.id!, t.value as Stage);
   if (t.dataset.change === "avatar") {
     const input = t as unknown as HTMLInputElement, file = input.files?.[0];

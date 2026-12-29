@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COLUMNS, columnOf, ratedIn, ratingRank, shouldShortlist, waitingFor } from "../app/src/stages.ts";
+import { COLUMNS, columnOf, ratedIn, ratingRank, shouldShortlist, waitingFor, yourTurn } from "../app/src/stages.ts";
 
 test("the board starts with Stamped, then the stored stages in order, without New", () => {
   assert.deepEqual(COLUMNS.map(([k]) => k),
@@ -68,4 +68,17 @@ test("rated into Passing: a Yes from one of you and a Yes or Maybe from the othe
   assert.equal(ratedIn("yes", "no"), false);
   assert.equal(ratedIn("maybe", "maybe"), false);
   assert.equal(ratedIn(null, null), false);
+});
+
+test("Your turn: your partner rated or stamped it and you've done neither", () => {
+  const none = { verdict: null, stamped: false }, stamp = { verdict: null, stamped: true };
+  const said = (verdict: "yes" | "maybe" | "no") => ({ verdict, stamped: false });
+  for (const theirs of [said("yes"), said("maybe"), said("no"), stamp]) {
+    assert.equal(yourTurn("new", none, theirs), true);
+    assert.equal(yourTurn("shortlisted", none, theirs), true);
+    assert.equal(yourTurn("passed", none, theirs), false, "already passed on");
+    assert.equal(yourTurn("new", said("no"), theirs), false, "you've rated it");
+    assert.equal(yourTurn("new", stamp, theirs), false, "you've stamped it");
+  }
+  assert.equal(yourTurn("new", none, none), false);
 });

@@ -3,7 +3,7 @@ import { ratedIn, ratingRank } from "../stages.ts";
 import { cardPhotos } from "./photos.ts";
 import { cardStamp, waitingDot } from "./stamps.ts";
 import {
-  S, isNewSinceVisit, placeName, myId, partnerId, partnerName, personScore, verdictOf, viewOf,
+  S, isNewSinceVisit, isYourTurn, placeName, myId, partnerId, partnerName, personScore, verdictOf, viewOf,
   type Filter, type Lens, type Sort, type View,
   relistOf, watchOf,
 } from "../state.ts";
@@ -174,14 +174,37 @@ export function groups() {
     other: all.filter((x) => !x.v.passes && !x.v.near && !up(x)),
     // either of you stamped it; a stamp never changes which group a listing is in
     stamped: all.filter((x) => S.stamps.some((s) => s.listing_id === x.row.id)),
+    // your partner has rated or stamped it and you haven't
+    turn: all.filter((x) => isYourTurn(x.row)),
     // ones you liked that have been rented since: kept here so they don't just disappear
     gone: S.gone.map((row) => ({ row, v: viewOf(row) })),
   };
 }
 
+// In Your turn, a card you've just rated or stamped stays put until you leave the tab, so it doesn't
+// vanish under your finger. The tab's count drops straight away.
+const turnShown = new Set<string>();
+/** Start Your turn afresh: called whenever you pick a tab. */
+export const resetTurn = () => turnShown.clear();
+
+/** The listings the current tab shows, in the list and on the map. */
+export function inTab(g = groups()) {
+  if (S.filter !== "turn") return g[S.filter];
+  for (const x of g.turn) turnShown.add(x.row.id);
+  return S.feed.filter((row) => turnShown.has(row.id)).map((row) => ({ row, v: viewOf(row) }));
+}
+
+/** Rating from a pin leaves the map as it is, so the Your turn count is updated on its own. */
+export function refreshTurnCount() {
+  const n = groups().turn.length;
+  const tab = document.querySelector('.stage-tabs [data-v="turn"] .n'), option = document.querySelector('.stage-pick option[value="turn"]');
+  if (tab) tab.textContent = String(n);
+  if (option) option.textContent = `Your turn · ${n}`;
+}
+
 export function renderFeed() {
   const g = groups();
-  const list = sortRows(g[S.filter]);
+  const list = sortRows(inTab(g));
 
   const newCount = S.feed.filter(isNewSinceVisit).length;
   // flats relisted since your last visit (they keep their first-seen date, so they aren't "new")
@@ -206,6 +229,7 @@ export function renderFeed() {
     near: "No near misses. Give a number dealbreaker a near-miss margin to see listings that miss it by a little.",
     other: "Nothing is filtered out.",
     stamped: "Nothing stamped yet. Drag your stamp, bottom right, onto a listing you really like.",
+    turn: `You're all caught up. Anything ${esc(partnerName())} rates or stamps shows up here until you've rated or stamped it too.`,
     gone: "None of the listings you stamped or said Yes to have gone off the market.",
   };
 
@@ -213,7 +237,7 @@ export function renderFeed() {
     return `<div class="empty"><b>No listings yet.</b><br>Start your Apify task. When the run finishes, listings appear here.<br><br><button class="btn" data-action="add">Add one yourself</button></div>`;
   }
 
-  const stages = ([["stamped", "Stamped"], ["passing", "Passing"], ["near", "Near misses"], ["other", "Filtered out"],
+  const stages = ([["stamped", "Stamped"], ["turn", "Your turn"], ["passing", "Passing"], ["near", "Near misses"], ["other", "Filtered out"],
     ...(g.gone.length || S.filter === "gone" ? [["gone", "Off market"]] as const : [])] as const);
   // On a phone the tabs become a dropdown and the sort menu a round icon, so they share one line with List/Map.
   return `<div class="toolbar">
